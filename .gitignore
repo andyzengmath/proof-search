@@ -1,0 +1,19 @@
+dist/
+*.skill
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+.env
+.env.*
+
+# Keep live research and protected model context out of the skill repository.
+deep-think-transcripts/
+research-graph.json
+research-graph.revisions/
+research-projects.json
+state.json
+*-context.json
+*-transcript.md
+.deep-think.lock

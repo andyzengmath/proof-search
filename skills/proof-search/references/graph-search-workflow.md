@@ -312,6 +312,7 @@ checks the binding, not the truth of a cancellation or completion claim.
 Unknown liveness is never a terminal outcome, and unrelated bookkeeping
 events do not authorize forgetting a job.
 Current invocation identities must be unique even in a first graph revision.
+Nonempty receipt paths are identities even when request or agent IDs are unknown.
 Terminal request identities and bindings remain retired in reconciliation
 history; an empty intermediate checkpoint does not make them reusable.
 A persistent agent may handle a genuinely new request with a distinct packet

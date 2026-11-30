@@ -209,13 +209,17 @@ class ProofGraphTests(unittest.TestCase):
             self.graph, previous=previous,
         )))
 
-    def test_new_jobs_cannot_share_a_request_id_without_a_previous_checkpoint(self):
+    def test_new_jobs_cannot_share_request_or_receipt_identity_without_a_previous_checkpoint(self):
         self.running_action()
         self.running_action("another-work")
-        self.graph["checkpoint"]["jobs"] = [
-            self.native_job(), self.native_job(action_id="another-work"),
-        ]
-        self.assertTrue(any("Duplicate active job identity" in error for error in validator.validate(self.graph)))
+        for partial in (False, True):
+            first, second = self.native_job(), self.native_job(action_id="another-work")
+            if partial:
+                first.update(status="unknown", request_id=None, agent_id=None, note="First unidentified job.")
+                second.update(status="unknown", request_id=None, agent_id=None, note="Second unidentified job.")
+            self.graph["checkpoint"]["jobs"] = [first, second]
+            with self.subTest(receipt_only=partial):
+                self.assertTrue(any("Duplicate active job identity" in error for error in validator.validate(self.graph)))
 
     def test_retired_invocation_cannot_be_reused_after_an_empty_checkpoint(self):
         self.running_action()
@@ -233,16 +237,42 @@ class ProofGraphTests(unittest.TestCase):
         }]
         self.assertEqual(validator.validate(self.graph, previous=previous), [])
         previous = self.advance()
-        self.graph["checkpoint"]["jobs"] = [self.native_job(action_id="another-work")]
-        for prior in (None, previous):
-            with self.subTest(previous=prior is not None):
-                self.assertTrue(any("historically reconciled" in error for error in validator.validate(
-                    self.graph, previous=prior,
-                )))
+        for partial in (False, True):
+            reused = self.native_job(action_id="another-work")
+            if partial:
+                reused.update(status="unknown", request_id=None, agent_id="another-agent")
+            self.graph["checkpoint"]["jobs"] = [reused]
+            for prior in (None, previous):
+                with self.subTest(previous=prior is not None, partial_identity=partial):
+                    self.assertTrue(any("historically reconciled" in error for error in validator.validate(
+                        self.graph, previous=prior,
+                    )))
         self.graph["checkpoint"]["jobs"] = [
             self.native_job(action_id="another-work", request_id="fresh-request"),
         ]
         self.assertEqual(validator.validate(self.graph, previous=previous), [])
+
+    def test_receipt_only_historical_job_still_retires_its_receipt_identity(self):
+        self.running_action()
+        self.running_action("another-work")
+        retired = self.native_job()
+        retired.update(status="unknown", request_id=None, agent_id=None)
+        reused = self.native_job(action_id="another-work", request_id="different-request")
+        reused["receipt_path"] = retired["receipt_path"]
+        self.graph["checkpoint"]["jobs"] = [reused]
+        self.graph["evidence"].append({
+            "id": "terminal-receipt", "kind": "audit", "path": "terminal.json", "sha256": None,
+            "provenance": "Original host cancellation report.",
+        })
+        self.graph["events"].append({
+            "id": "historical", "at": self.graph["updated_at"], "revision": 1,
+            "kind": "reconciliation", "summary": "Receipt-only legacy job was cancelled.",
+            "node_ids": [], "action_ids": [],
+            "job_reconciliations": [{
+                "previous_job": retired, "outcome": "cancelled", "evidence_refs": ["terminal-receipt"],
+            }],
+        })
+        self.assertTrue(any("historically reconciled" in error for error in validator.validate(self.graph)))
 
     def test_historical_invocation_bindings_are_checked_even_without_active_jobs(self):
         self.running_action()

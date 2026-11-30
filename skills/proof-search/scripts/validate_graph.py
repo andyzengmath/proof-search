@@ -9,8 +9,8 @@ from pathlib import Path
 
 
 SCHEMA = Path(__file__).parents[1] / "references" / "research-graph.schema.json"
-JOB_IDENTIFIERS = ("request_id", "agent_id", "remote_response_id")
-JOB_BINDINGS = ("backend", "action_id", "input_revision", *JOB_IDENTIFIERS, "receipt_path")
+JOB_IDENTIFIERS = ("request_id", "agent_id", "remote_response_id", "receipt_path")
+JOB_BINDINGS = ("backend", "action_id", "input_revision", *JOB_IDENTIFIERS)
 
 
 def _same_job(old, current):

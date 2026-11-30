@@ -243,7 +243,10 @@
         "remote_response_id": {"type": ["string", "null"]},
         "local_pid": {"type": ["integer", "null"], "minimum": 1},
         "input_revision": {"type": ["integer", "null"], "minimum": 1},
-        "note": {"$ref": "#/$defs/text"}
+        "note": {"$ref": "#/$defs/text"},
+        "request_id": {"type": ["string", "null"]},
+        "agent_id": {"type": ["string", "null"]},
+        "receipt_path": {"type": ["string", "null"]}
       }
     }
   }

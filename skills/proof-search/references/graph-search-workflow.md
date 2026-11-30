@@ -1,243 +1,321 @@
 # Persistent graph-guided mathematical research
 
-Use this workflow for sustained proof, disproof, construction, or theory
-investigations. It complements `research-protocol.md`; it does not replace
-analytic proofs with bookkeeping or implement an automatic scheduler.
-
-## Contents
-
-- [Canonical records](#canonical-records)
-- [Start or resume a session](#start-or-resume-a-session)
-- [Proof-strategy loop](#proof-strategy-loop)
-- [JSON contract](#json-contract)
-- [Persist after every episode and before every handoff](#persist-after-every-episode-and-before-every-handoff)
-- [Stop labels](#stop-labels)
+This is an agent-maintained workflow, not an automatic scheduler or proof
+oracle. It complements `research-protocol.md`.
 
 ## Canonical records
 
-Keep one `research-graph.json` in the existing
-`deep-think-transcripts\<project>` directory. Its `schema_version` is 1.
-Use `research-graph.schema.json` for structural validation.
+Keep one `research-graph.json` in the original
+`deep-think-transcripts\<project>` directory. Its `schema_version` remains 1.
+Use the bundled `research-graph.schema.json`; the optional native job fields
+are backward-compatible. Do not add a competing graph inside a new backend's
+record directory.
 
 The graph is authoritative for **search state**, not mathematical truth.
-Proofs, source citations, and exact certificates remain in their original
-files and are referenced by evidence IDs. The runner alone owns
-`state.json`, context files, transcripts, and its lock.
+Proofs, exact calculations, primary sources, and audits remain in their
+original or frozen files, referenced by evidence IDs. The mathematical
+runner alone owns its native packets/receipts, legacy state/context files,
+transcripts, and locks.
 
-For a new project, adapt `..\assets\research-graph.template.json`, changing
-`record_type` from `template` to `research-project`, the slug, mission,
-solution goals, and scopes. Never replace an existing graph with the
-template. Never create a new project merely because a resumed session has
-a different working directory.
+For a genuinely new project, adapt `..\assets\research-graph.template.json`.
+Change `record_type` to `research-project`, then replace slug, mission,
+paths, scopes, and timestamp. Never overwrite an existing graph with the
+template or select an unrelated project by recency.
 
 An optional user index at
-`<home>\deep-think-transcripts\research-projects.json` can locate existing
-graphs. It contains only project slugs, titles, graph paths, and aliases;
-statuses live only in the corresponding graph. Resolve index paths relative
-to the index directory. Do not select an unrelated project by recency alone.
+`<home>\deep-think-transcripts\research-projects.json` can locate graphs.
+It contains only slugs, titles, graph paths, and aliases; statuses live in
+the graphs. Resolve index paths relative to its directory.
 
-## Start or resume a session
-
-1. Identify the exact project and existing record directory. Consult the
-   original workspace or the user index before initializing anything.
-2. Read this workflow, the research protocol, and the graph. A truncated
-   file preview is not the complete graph; read remaining sections or query
-   the relevant records structurally.
-3. Validate the schema, unique IDs, reference targets, and current revision.
-   A malformed or inconsistent graph blocks new work; do not silently reset it.
-4. Read the mission, checkpoint, active jobs, frontier actions, and evidence
-   needed by the selected branch. Reconcile with newer source records when
-   necessary; historical "running" text does not establish process liveness.
-5. Select a bounded action and record its contract and resource budget before
-   a paid request or expensive calculation. A transcript's suggestion to
-   compute the next coefficient is a proposal, not an automatic instruction.
-
-Use the original runner workspace and stable project slug. The graph's
 `project.workspace_root` is relative to the graph directory unless absolute.
 Evidence paths are relative to `project.evidence_root`, itself resolved from
-the graph directory, unless an evidence path is absolute.
+the graph directory, unless the evidence path is absolute.
 
-## Proof-strategy loop
+## Start or resume
+
+1. Identify the exact project and original record root.
+2. Read the full graph. A truncated preview is not a complete read; use
+   remaining ranges or structured queries for the complete relevant records.
+3. Validate its schema, IDs, cross-references, revision, accepted dependency
+   closure, and evidence. An invalid graph blocks promotion/new submissions;
+   never silently reset it.
+4. Reconcile checkpoint jobs against actual native IDs, receipts, and known
+   processes. A historical `running` label is not liveness evidence.
+5. Read the mission and the selected branch's full proof/source closure.
+   Record a bounded action and budget before execution.
+6. Reconcile the previous stage's Git checkpoint before new research. If its
+   commit exists locally but is not published, finish pushing and verifying
+   that same commit first; do not repeat its mathematical work.
+
+## Root-directed search
 
 ```text
-read/reconcile graph
-  -> expand precise alternative actions
-  -> select by root relevance and information per remaining cost
-  -> bounded construction, counterexample search, or calculation
-  -> adversarial audit and any required repair
-  -> update scoped claims, artifacts, evidence, and frontier
+read/reconcile
+  -> identify the missing root implication
+  -> compare precise alternative actions
+  -> execute one bounded, source-complete role
+  -> reconcile delivery and audit the result
+  -> update scoped evidence, obligations, and frontier
+  -> validate and commit this stage's publishable changes
+  -> push and verify the stage commit on the intended remote branch
   -> reassess globally before another episode
 ```
 
-A node is an exact claim, goal, or artifact obligation, not a chapter.
-Record hypotheses, fixed and free choices, and quantity conventions.
-Different scopes need different IDs. A fixed-jet obstruction and an
-escape using another jet can both be valid.
+Each node is an exact goal, claim, or artifact, not a chapter. Record
+hypotheses, quantifiers, fixed/free choices, and quantity conventions.
+Different scopes get different IDs. A fixed-jet obstruction and a valid
+escape using a different jet can coexist.
 
-An inference's premises form an AND. Multiple inferences to the same
-conclusion are OR alternatives. `mission.solution_node_ids` are alternative
-complete verdicts, not a request merely to prove an excluded-middle
-disjunction. Shared lemmas can be reused through a justified specialization.
+An inference's premises form an AND. Different inferences to the same
+conclusion are OR alternatives. `mission.solution_node_ids` name alternative
+complete verdicts, not an excluded-middle disjunction offered as a solution.
+Reuse shared lemmas only through justified specialization.
 
-Check the inference, not just its premises. Witness bindings must refer to
-the same metric or object. Extra assumptions must be discharged or remain
-in the conclusion. Failed attempts remove only their proposed routes;
-rejecting all currently known alternatives is not an exhaustive impossibility
-proof. Accepted proof dependencies must not be circular.
+Check the inference, not just its premises. Premises must bind the same
+metric/object and compatible parameter choices. Extra hypotheses remain in
+the conclusion until discharged. An accepted implication may have open
+premises, but it cannot promote the conclusion until a grounded, acyclic
+AND/OR route supplies them. A failed proposed route does not refute its goal;
+exhausting known strategies is not an exhaustive impossibility proof.
 
-Rank eligible actions with the provisional heuristic
-`(4R + 3D + 2U + G) / (1 + C)`: root relevance, discriminatory value,
-unblocking, generality, and remaining cost including audit. Ratings R/D/U/G
-are 0--3; start with coarse cost units 1, 2, 4, or 8. Record uncertainty.
-This is not an admissible A* heuristic or a calibrated success probability.
+Before selecting an action, write into its existing contract fields:
 
-Keep at most three actively developed strategies initially. Suggested
-resource allocation is 50% developed route, 30% root bridge or independent
-strategy, and 20% audit/consolidation. Required audit is not capped by that
-reserve; reduce new exploration instead of skipping it.
+- **Root bridge:** which missing obligation it can discharge and what would
+  still remain. Local novelty alone is insufficient.
+- **Discriminator:** a positive/negative/inconclusive outcome and the exact
+  change each would make to the frontier.
+- **New information:** what mechanism, freedom, estimate, or evidence changes
+  since the last equivalent attempt. Do not reprove a settled invariant or
+  repeat a known sign-continuity result under another name.
+- **Shared witness:** required common object, admissible parameter interval,
+  regularity, boundary behavior, and global realization constraints.
+- **Closure and admission:** the complete bodies needed for the action,
+  source hashes/versions, actual context limit if known, and output contract.
 
-An initial episode allows approximately three substantive reasoning turns,
-with a separate resource budget. A substantive repair needs a new audit;
-carry it forward if it does not fit. A null budget means **not set**, not
-unlimited authorization. Graph settings do not grant spending permission.
+Use the provisional priority `(4R + 3D + 2U + G) / (1 + C)`: root relevance,
+discriminatory value, unblocking, generality, and remaining cost including
+audit. R/D/U/G range 0--3; start with coarse C values 1, 2, 4, or 8. Record
+uncertainty. This is not an admissible A* heuristic or a probability.
 
-After three episodes without meaningful progress, suspend and reconsider the
-branch. After two consecutive repairs merely shift the same finite-order
-zero set, require an abstraction checkpoint: a mechanism, uniform estimate,
-new freedom, or decisive obstruction. Another coefficient must earn its cost.
-Parking a branch is not mathematical refutation.
+Initially develop at most three strategies. Suggested allocation is 50%
+developed route, 30% root bridge/alternative, 20% audit/consolidation.
+Required audit is not capped by that reserve; reduce exploration instead.
+An initial episode has roughly three substantive reasoning turns and a
+separate authorized budget. Null means **not set**, not unlimited authority.
+The graph is not a spending authorization or automatic execution service.
 
-## JSON contract
+After three episodes without meaningful progress, suspend and reassess the
+branch. After two repairs merely shift the same finite-order zero set,
+require a mechanism, uniform estimate, new freedom, or decisive obstruction.
+Another coefficient must earn its cost. Parking is not refutation.
+
+## Source packets and native workers
+
+Use `deep-think` for substantive mathematics. Its default uses native Astra
+agents with capability-checked model/effort settings, not Azure. The same
+portable recorder can be driven by Code, GitHub Copilot, Codex, or another
+compatible host; unavailable model access must be reported honestly.
+
+Freeze one full packet per native invocation, binding action ID, input graph
+revision, source bytes/hashes, and model/effort request. A theorem inventory,
+old summary, or accepted graph label is not a substitute for required proof
+bodies. State explicitly which external premises are granted and which are
+to be checked; imported acceptance is not a fresh audit.
+
+Keep one coordinator. A worker executes its selected action, does not create
+a nested search loop, and does not promote graph nodes. Independent audit
+starts a fresh worker with candidate text and essential sources, excluding
+favorable prior verdicts. A substantive repair triggers a fresh check of the
+changed dependency closure, not another vote on an unchanged abstract.
+
+Read complete inputs and outputs. A tool's clipped preview can be repaired
+with remaining ranges; a model's lost/compacted context cannot be assumed
+repaired that way. Record requested and observed settings separately.
+Unknown context completeness blocks delivery admission. A self-report or
+saved source hash is not independent proof of lossless model context.
+
+Before a context boundary, obtain and check a concise continuation synopsis,
+then explicitly rebase onto it plus required full source bodies. Preserve
+the old packet. Record omissions and changed scope; never silently truncate,
+lower a used admission floor, or claim exact hidden-reasoning replay.
+
+## JSON contract and promotion
 
 | Field | Meaning |
-|---|---|
-| `schema_version`, `revision`, `updated_at` | Format version, monotonically increasing graph revision, UTC update time |
-| `record_type`, `project` | Template versus live research record; stable slug and path anchors |
-| `mission` | Exact root question, open/candidate/resolved state, alternative solution-goal IDs |
-| `policy` | Selection policy and bounded-episode defaults, not runtime enforcement |
-| `nodes` | Typed goals/claims/artifacts with scopes and separate applicable status vocabularies |
-| `inferences` | AND premise sets, conclusions, witness/scope bindings, argument state |
-| `actions` | Bounded questions, prerequisites, output contracts, scores, budgets, operational states |
-| `evidence` | Stable source IDs, paths, provenance, and optional whole-file SHA-256 hashes |
-| `events` | Append-only decision/outcome history with revision and time |
-| `checkpoint` | Current pause/running state, frontier, unresolved next steps, known jobs |
+| --- | --- |
+| `schema_version`, `revision`, `updated_at` | Format version, increasing revision, UTC update time |
+| `record_type`, `project` | Template/live record and stable path anchors |
+| `mission` | Exact root question, open/candidate/resolved state, complete solution goals |
+| `policy` | Selection and bounded-episode defaults, not runtime enforcement |
+| `nodes` | Scoped goals/claims/artifacts and applicable status vocabularies |
+| `inferences` | AND premise sets, conclusion, shared-witness binding, argument state |
+| `actions` | Bounded questions, prerequisites, output contracts, priorities, budgets |
+| `evidence` | Stable source IDs, paths, provenance, optional whole-file hashes |
+| `events` | Append-only decisions/outcomes with revisions and measurements |
+| `checkpoint` | Frontier, next steps, and known/unknown active jobs |
 
-Claim/goal statuses are `open`, `candidate`, `conditional`, `accepted`,
-`disputed`, or `refuted`. Artifact statuses are `missing`, `ready`, or
-`stale`. An accepted analytic existence theorem can coexist with a missing
-expanded artifact; do not downgrade the theorem merely because a computation
-has not been materialized.
+Claims/goals use `open`, `candidate`, `conditional`, `accepted`, `disputed`,
+or `refuted`. Artifacts use `missing`, `ready`, or `stale`. An accepted
+analytic existence theorem may coexist with a missing expanded artifact.
+Do not downgrade a theorem just because its output has not been materialized.
 
-An imported theorem may be recorded as an accepted leaf at its stated scope,
-with `acceptance_basis` explicitly saying that its audit is inherited.
-Do not imply that the bootstrap reconstructed its entire proof dependency
-closure or reran its computations.
+An imported theorem may be an accepted leaf at its stated scope with
+`acceptance_basis` explicitly declaring inherited audit. Do not imply that
+bootstrap reconstructed the proof closure or reran calculations.
 
-Before accepting a claim, require a checkable argument at its exact scope,
-supporting evidence, and the independent scrutiny required by the research
-protocol. Numerical searches propose data; exact checks support proofs.
-Hashes establish byte identity, not truth. Record recovered calculations
-as recovered, and inherited arguments as inherited.
+Before acceptance, require the exact-scope argument, evidence, and independent
+scrutiny specified by the research protocol. Numerical searches propose
+data; exact finite checks support proofs but do not replace uniform/global
+analysis. Hashes establish bytes, not truth. Mark recovered calculations
+and inherited proofs honestly.
 
-Before updating `mission.status` to `resolved`, its `resolution_node_id`
-must be a member of `solution_node_ids`, name an accepted goal, and have a
-complete root-scope argument. Inspect its full proof obligations and trust
-basis. Task counts, finite-order compatibility, or a successful native run
-are not a resolution certificate.
+Resolve the mission only when `resolution_node_id` belongs to
+`solution_node_ids`, names an accepted goal, and has a complete root-scope
+argument. Inspect the entire proof obligations and trust basis manually.
+`candidate` is for an actual root-level candidate awaiting scrutiny, not a
+new local lemma. Keep `resolution_node_id` null until resolution.
 
-Use `mission.status: candidate` only for a genuine candidate solution of the
-root question awaiting scrutiny, not for another accepted local lemma.
-Keep `resolution_node_id` null until resolution.
+### Validation
 
-Schema validation cannot prove those mathematical facts or dynamically
-validate all cross-references. Also check:
-
-1. IDs are unique within each record collection.
-2. Node assumptions, inference premises/conclusions, action targets/
-   prerequisites, evidence references, and frontier action IDs exist.
-   Known job action IDs must also exist; only an unreconciled legacy job may
-   have a null action ID with an explanatory note.
-3. Accepted conclusions do not rest on unproved or circular obligations.
-4. Inferences preserve scope and shared witnesses.
-5. An action marked completed has the promised output or an explicit
-   inconclusive/refuted outcome; a running job has honest tracking data.
-
-For PowerShell installations, structural validation uses the existing
-`Test-Json` command:
+Run the portable structural/semantic validator:
 
 ```powershell
-$skillRoot = Join-Path $HOME ".copilot\skills\proof-search"
-$graph = Get-Content -LiteralPath "deep-think-transcripts\project-slug\research-graph.json" -Raw
-if (-not (Test-Json -Json $graph -SchemaFile (Join-Path $skillRoot "references\research-graph.schema.json"))) {
-    throw "Invalid research graph"
-}
+python "<skill-dir>\scripts\validate_graph.py" `
+  "C:\research\deep-think-transcripts\project-slug\research-graph.json"
 ```
 
-Set `$skillRoot` to this skill's actual directory when using a project-local
-installation or a source checkout. Adjust the graph path to its original
-workspace; do not assume the current directory contains the existing graph.
-Use an existing JSON Schema validator on other platforms.
+If it reports the missing `jsonschema` dependency, install the declared
+`scripts\requirements.txt` in the appropriate environment, then rerun.
+No provider request is made. `--previous FILE` checks a staged next revision,
+append-only history, stable scopes, and immutable old evidence.
+`--check-evidence` also verifies each referenced file and its recorded hash;
+hashless legacy evidence is not silently verified.
 
-## Persist after every episode and before every handoff
+The validator checks schema, unique IDs, reference targets, accepted AND/OR
+dependency grounding, action prerequisites, root resolution identity, job
+bindings, and frontier consistency. It cannot verify the mathematical
+inference, shared-witness identity, full source applicability, independence
+of an audit, or native liveness. Those remain explicit coordinator checks.
 
-Only one coordinator writes a graph. Record the loaded revision. Preserve
-the previous valid revision before replacement; stage and validate the
-updated JSON, including cross-references. Recheck that another writer has
-not changed the source revision. Stop and reconcile conflicts instead of
-overwriting them. No automatic lock or update service is supplied here.
+## Persist after every episode
 
-Increment `revision`, update `updated_at`, append an event, and update
-affected nodes, evidence, action outcomes, budget usage, and the checkpoint.
-Record an inconclusive or failed episode too. Do not put the only progress
-record in the final chat message.
+One coordinator writes a graph. Record the loaded revision, preserve the
+previous valid bytes, stage and validate the update, then recheck the original
+revision before replacement. Stop on a concurrent change; no lock/update
+service is supplied by this skill.
 
-Use `kind: episode` for a completed research episode. Its event records the
-actual outcome in `summary`, affected action/node IDs, produced or reused
-`evidence_refs`, and `usage` (reasoning turns, native runs, and wall minutes).
-Use null for an unknown measurement, not a fabricated zero. Add newly
-produced proof/calculation artifacts to `evidence`; do not limit updates to
-old or disputed evidence. Preserve older byte versions when replacing a
-source, and assign revised evidence a new ID rather than silently rebinding
-an old certificate.
+Increment `revision`, update `updated_at`, append an event, and update the
+affected nodes/actions, new and reused evidence, budgets, and frontier.
+An inconclusive or failed episode still gets a record. Do not keep the only
+progress report in chat.
 
-A root-inconclusive episode may still establish a scoped lemma or produce a
-useful artifact: update those nodes honestly while keeping the root open.
-Append events to the existing history; never replace the history with a
-one-event update example.
+Use `kind: episode` for a completed research episode. Record the actual
+outcome in `summary`, affected action/node IDs, `evidence_refs`, and `usage`
+(reasoning turns, native runs, wall minutes). Unknown measurements are null,
+not fabricated zeros. Count fresh reviewers separately from internal turns,
+qualification, recovery, and reused reports.
 
-For a scope change, fork a new node and explain the relationship. Preserve
-valid older theorems. If an actual proof or implementation defect is found,
-mark affected evidence disputed/stale and block dependent promotions;
-correcting a statement does not make its old false version true.
+Fork a new node for a scope/statement change. Preserve valid older theorems.
+If a proof defect is found, mark affected claims disputed and evidence
+stale/disputed through new records; block dependent promotions. Do not edit
+an old false claim into a new true one. Replacing source bytes requires a new
+evidence ID and preserved old bytes, not rebinding a certificate.
 
-Pin cached results to their input versions, quantity conventions, parameters,
-and relevant source closure. Reuse only at a justified scope. Native jobs
-with incompatible frozen source snapshots require separate processes.
+Pin cached results to input versions, parameters, conventions, and required
+source closure. Reuse only at a justified scope. Incompatible frozen native
+calculations need separate processes.
 
-Before starting a job, record its action and input version. Record remote
-response IDs when available. If a polling process is interrupted, do not
-equate that with remote cancellation or blindly resubmit. Keep the job
-`unknown` until its state is established. Existing runner recovery remains
-authoritative; this graph does not add unsupported recovery commands.
-If an older job's input graph revision is unknown, record null and explain
-the uncertainty rather than guessing a revision.
-If a legacy job is known to belong to this project but its action mapping is
-also unknown, retain it with `action_id: null` and an explanatory note.
-Do not drop it from the checkpoint or fabricate a dummy action. Block new
-submissions to the affected backend until it is reconciled. New jobs must
-have a registered action and input revision before launch.
+## Required publication gate
 
-On a normal handoff, record completed work, unresolved obligations,
-frontier actions, selection rationale, and any in-flight jobs. Unexpected
-termination may leave a stale checkpoint; reconcile it before new work.
-Never edit protected runner state/context files to repair graph metadata.
+Every completed research update or proof-verification stage must follow
+**persist -> validate -> commit -> push -> verify remote -> continue**.
+This applies to partial, inconclusive, and negative updates too, with their
+actual epistemic status. Do not wait for a complete theorem or the end of a
+session, and do not batch multiple completed stages into one later commit.
+Transient tool calls and job heartbeats are not separate research stages.
 
-## Stop labels
+The graph coordinator, not a delegated mathematical worker, performs this
+checkpoint:
 
-Use `paused`, `waiting`, or `blocked` for operational limits and missing
-inputs. Close a mathematical branch only under a proved exclusion at its
-precise scope. Resolve the mission only with its actual solution certificate.
-No finite budget or empty known frontier proves that all ideas are exhausted.
-One blocked action does not make the whole project blocked: retain other
-eligible frontier actions and reassess them before declaring a project-wide
-block.
+1. **Persist and validate.** Save the graph revision, authored proof changes,
+   verification outcome, unresolved obligations, and next frontier. Apply
+   the mathematical promotion gate before labeling a result verified.
+2. **Review the publication scope.** Inspect the working tree and index.
+   Stage only explicit paths belonging to this stage, respecting repository
+   publication rules. Never use blanket staging or include unrelated
+   pre-staged work. Keep credentials, private API/native context, and
+   nonredistributable source material out of the commit. Record publication
+   exclusions honestly; a push does not imply every local artifact is public.
+   If the stage cannot be isolated safely, pause for guidance.
+3. **Commit.** Use a truthful message identifying the action/result and
+   verification status. Preserve existing commits and others' changes;
+   do not amend, reset, auto-stash, or rewrite history to pass this gate.
+4. **Push and verify.** Push the stage commit to the intended configured
+   remote branch. Check that the actual remote branch contains that exact
+   commit; a local commit, cached tracking ref, or attempted push alone is
+   insufficient. Record the commit SHA, branch, and verification in the
+   handoff/output. Include these in the next normal graph update rather
+   than creating a self-referential commit loop.
+5. **Continue.** Only after successful publication, reassess the frontier
+   and execute the next authorized action within the remaining scope and
+   budget. Do not stop merely because a checkpoint was pushed.
+
+If Git, a remote, authorization, commit, push, or remote verification is
+unavailable, preserve the local stage and any existing commit, report the
+publication blocker, and pause new research until it is resolved or the user
+explicitly changes this policy. Never force-push, switch accounts, silently
+skip the gate, or launch another paid mathematical turn while it is blocked.
+
+After an interruption or ambiguous push response, inspect Git history and
+the actual remote first. Reuse a completed commit/push rather than duplicating
+it. If a revisited stage has no changes and its commit is already published,
+verify that fact instead of creating an empty commit. Publication is a
+durability checkpoint, not additional mathematical acceptance.
+
+## Jobs and interruption
+
+Separate preparation, invocation, delivery, assessment, and acceptance.
+The runner's terminal receipt establishes recorded delivery/disposition, not
+a theorem verdict.
+
+For native agents, a checkpoint job uses `backend: native`, an actual
+`action_id` and `input_revision`, plus `request_id`, `agent_id` when returned,
+and `receipt_path`. A native agent ID is not an Azure `remote_response_id`.
+Keep the latter null unless an actual remote response ID exists. Ordinary
+native calculations can still use `local_pid` without agent fields.
+
+| Evidence | Next action |
+| --- | --- |
+| Prepared packet, no ID | Inspect native invocation history. Preserve `unknown` if launch cannot be excluded. |
+| Known active native ID | Wait/read that same ID; do not start a replacement. |
+| Completed answer, assessment pending | Read the entire existing answer and finish local assessment, no new model call. |
+| Local decoding/display/checksum command failed | Repair local handling against unchanged artifacts, not provider execution. |
+| Reconciled terminal operational/context failure | Preserve evidence, narrow/repair the packet, then register an authorized fresh request. |
+| Unknown old backend job | Retain IDs and nulls honestly. Do not duplicate its action or fabricate a verdict. |
+
+Unknown legacy action/revision mappings remain null with an explanatory note;
+do not drop the job or fabricate an action. Block duplicate submissions.
+An explicit authorized backend change can start a genuinely independent,
+source-complete action with a nonduplication rationale, without claiming the
+old job was cancelled. No account switch, guard removal, or silent fallback.
+
+Record completed work, exact unresolved obligations, ranked or unranked
+frontier, selection rationale, and all in-flight jobs at handoff. Never edit
+protected runner state to repair graph metadata.
+
+## Progress and stopping
+
+Report the strongest accepted statement, the missing root implication chain,
+the first decisive bottleneck, and a discriminating next action. Counts of
+episodes, certificates, or local results are not a percentage of a proof.
+
+Operational limits are `paused`, `waiting`, or `blocked`. Close a mathematical
+branch only under a proved exclusion at its exact scope. A negative tested
+shape does not rule out an entire class; an intrinsically changed background
+does not prove a favorable sign; local/formal results do not complete global
+realization. Every final inequality, correction tensor, and compact-complement
+argument must apply to the **same** witness on one compatible regime.
+
+An empty known frontier does not exhaust mathematics. One blocked action need
+not block the project: retain eligible independent strategies and reassess
+them before claiming a project-wide operational block.

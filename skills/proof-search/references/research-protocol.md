@@ -1,74 +1,82 @@
 # Mathematical research protocol
 
-## Resume from the proof graph
+## Resume from the graph
 
-For sustained investigations, follow `graph-search-workflow.md` before
-choosing another research action. Maintain one versioned
-`research-graph.json` per stable project, using `research-graph.schema.json`.
-The JSON records scopes, AND/OR obligations, evidence references, action
-contracts, unresolved bridges, and the current frontier; Markdown remains
-the home of checkable proofs and derivations.
+Follow `graph-search-workflow.md` before choosing another research action.
+Keep one versioned `research-graph.json` per stable project. The JSON tracks
+scopes, AND/OR obligations, sources, action contracts, unresolved bridges,
+and frontier; Markdown holds checkable proofs.
 
-Read the graph at session start. Update it after each bounded episode and
-before stopping or handing off, including inconclusive outcomes and
-uncertain in-flight jobs. Never infer root resolution from completed tasks,
-finite-order compatibility, or a successful API response. The graph is
-agent-maintained; it is not the runner's protected `state.json`.
+Read relevant evidence in full. Update the graph after every bounded episode
+and before handoff, including inconclusive outcomes and uncertain jobs.
+It is not the runner's protected state. Validate search consistency without
+claiming that a validator checked the mathematics.
 
-## Frame the first turn
+After each completed research update or verified-proof stage, the coordinator
+must commit the reviewed, publishable stage, push it, and verify remote
+publication before the next research action. Continue within the existing
+authorization after success; pause on publication failure. Follow the
+workflow's publication gate, keeping unrelated work and private records out
+of the commit. A successful push does not strengthen a mathematical claim.
 
-Include:
+## Frame the action
 
-- The exact target: proof, disproof, construction, classification, bound, or
-  research map.
-- Definitions, notation, base field, regularity assumptions, conventions, and
-  allowed foundational results.
-- Known lemmas and source excerpts, with provenance.
-- Constraints on methods and examples that must be covered.
-- A success criterion that distinguishes a complete result from partial
-  progress.
+Supply:
 
-Ask for explicit labels:
+- Exact target and quantifiers: proof, disproof, construction, classification,
+  bound, or one missing implication on a root-level route.
+- Definitions, notation, base field, regularity, conventions, and permitted
+  foundational results.
+- Full needed lemmas/source bodies and provenance; distinguish task-granted
+  premises from premises being audited.
+- Fixed/free choices, common witnesses and parameter ranges, constraints on
+  methods, boundary/degenerate examples, and global realization obligations.
+- Success, counterexample, and inconclusive criteria; a stopping condition,
+  budget, and a concrete effect on the graph frontier.
+- What changed since the previous equivalent attempt. A renamed invariant
+  or another coefficient is not automatically new information.
 
-- **Proved:** A complete argument is present in the transcript.
-- **Externally established:** A precise source is identified but not reproved.
-- **Computationally checked:** A finite calculation or experiment supports it.
-- **Heuristic:** Evidence exists without a proof.
-- **Conjectural:** A proposed statement remains unproved.
-- **Blocked:** A named gap prevents continuation.
+Use epistemic labels: **Proved**, **Externally established**,
+**Computationally checked**, **Heuristic**, **Conjectural**, and **Blocked**.
+Request checkable arguments, not hidden chain-of-thought.
 
-Do not request hidden chain-of-thought. Request a checkable derivation, proof,
-calculation, counterexample, or concise reasoning summary.
+## Distinct roles
 
-## Iterate by role
+1. **Landscape:** normalize the exact problem, equivalent formulations,
+   dependencies, and obstructions.
+2. **Construction:** develop one concrete candidate, including well-definedness
+   and compatibility.
+3. **Counterexample/audit:** test minimal, boundary, singular, and degenerate
+   cases; look for circularity, false quantifiers, hidden assumptions, and
+   unjustified limits.
+4. **Repair:** address a named gap without weakening the statement silently.
+5. **Synthesis:** give the strongest defensible result, its dependency graph,
+   and the next decisive bottleneck.
 
-Use separate turns when the investigation is difficult:
+Not every episode needs all roles. Use `deep-think`'s native model capability
+checks and frozen packets. An independent audit needs a fresh worker and no
+prior favorable verdicts. A follow-up to the constructing worker is self-review.
+Substantive repairs require checking the changed dependency closure again.
 
-1. **Landscape:** Normalize the problem, inventory relevant theory, and identify
-   equivalent formulations or obstructions.
-2. **Construction:** Develop one candidate in detail, including all
-   well-definedness and compatibility checks.
-3. **Adversarial audit:** Search for minimal counterexamples, circular
-   dependencies, hidden compactness or choice assumptions, type mismatches, and
-   unjustified limit exchanges.
-4. **Repair:** Patch a specific gap without silently weakening the target.
-5. **Synthesis:** Produce the strongest defensible result, its dependency graph,
-   and the next decisive subproblem.
+Maximum effort is a compute choice, not a correctness certificate. Requested
+settings are not observed settings. A completed agent turn, finite exact
+calculation, or intact source archive does not establish a global theorem.
 
-Prefer a focused follow-up over asking one turn to explore every possible route.
+## Promotion gate
 
-## Audit completion claims
+Before acceptance require:
 
-Before accepting a claimed theorem or open-problem solution, require:
+1. A checkable line-by-line argument and explicit dependency list.
+2. Every boundary, singular, degenerate, and low-dimensional case.
+3. Counterexample scrutiny under the exact hypotheses.
+4. Precise primary-source hypotheses/conclusions and their actual application.
+5. The same witnesses and compatible parameter choices across all AND premises.
+6. A self-contained final proof separated from exploratory discussion.
+7. Independent expert or formal verification when the claim is novel or
+   consequential; do not present native review as human peer review.
 
-1. A line-by-line dependency list.
-2. Verification of every boundary, degenerate, singular, and low-dimensional
-   case.
-3. A search for counterexamples under the exact hypotheses.
-4. Confirmation that cited results have the stated hypotheses and conclusions.
-5. A self-contained final proof separated from exploratory discussion.
-6. Independent expert or formal verification when the claim is novel or
-   consequential.
-
-Record a partial theorem or obstruction honestly when a complete solution is
-not established.
+No positive model verdict upgrades excluded claims or establishes novelty.
+If source/context completeness is uncertain, report incomplete delivery and
+preserve the attempt. If only a scoped lemma is proved, retain it and keep
+the root open. A failed approach or negative finite search is not a global
+impossibility proof.

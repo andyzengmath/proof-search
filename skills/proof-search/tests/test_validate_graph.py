@@ -1,10 +1,14 @@
 import copy
 import hashlib
 import importlib.util
+import io
 import json
+import sys
 import tempfile
 import unittest
+from datetime import datetime, timedelta
 from pathlib import Path
+from unittest import mock
 
 
 ROOT = Path(__file__).parents[1]
@@ -49,12 +53,22 @@ class ProofGraphTests(unittest.TestCase):
     def advance(self):
         previous = copy.deepcopy(self.graph)
         self.graph["revision"] += 1
-        self.graph["updated_at"] = "2026-11-29T17:00:00Z"
+        self.graph["updated_at"] = (
+            datetime.fromisoformat(self.graph["updated_at"].replace("Z", "+00:00")) + timedelta(hours=1)
+        ).isoformat()
         self.graph["events"].append({
-            "id": "next-event", "at": self.graph["updated_at"], "revision": self.graph["revision"],
+            "id": f"next-event-{self.graph['revision']}", "at": self.graph["updated_at"], "revision": self.graph["revision"],
             "kind": "bookkeeping", "summary": "A local checkpoint update.", "node_ids": [], "action_ids": [],
         })
         return previous
+
+    def native_job(self, action_id="work", request_id="request-id"):
+        return {
+            "action_id": action_id, "backend": "native", "status": "running",
+            "remote_response_id": None, "local_pid": None, "input_revision": self.graph["revision"],
+            "request_id": request_id, "agent_id": "persistent-agent",
+            "receipt_path": f"{request_id}.json", "note": "Frozen native invocation.",
+        }
 
     def test_bad_cross_reference_and_unaccepted_root_are_rejected(self):
         self.assertEqual(validator.validate(self.graph), [])
@@ -194,6 +208,82 @@ class ProofGraphTests(unittest.TestCase):
         self.assertTrue(any("binding changed" in error for error in validator.validate(
             self.graph, previous=previous,
         )))
+
+    def test_new_jobs_cannot_share_a_request_id_without_a_previous_checkpoint(self):
+        self.running_action()
+        self.running_action("another-work")
+        self.graph["checkpoint"]["jobs"] = [
+            self.native_job(), self.native_job(action_id="another-work"),
+        ]
+        self.assertTrue(any("Duplicate active job identity" in error for error in validator.validate(self.graph)))
+
+    def test_retired_invocation_cannot_be_reused_after_an_empty_checkpoint(self):
+        self.running_action()
+        self.running_action("another-work")
+        job = self.native_job()
+        self.graph["checkpoint"]["jobs"] = [job]
+        previous = self.advance()
+        self.graph["checkpoint"]["jobs"] = []
+        self.graph["evidence"].append({
+            "id": "terminal-receipt", "kind": "audit", "path": "terminal.json", "sha256": None,
+            "provenance": "Original terminal host report.",
+        })
+        self.graph["events"][-1]["job_reconciliations"] = [{
+            "previous_job": copy.deepcopy(job), "outcome": "completed", "evidence_refs": ["terminal-receipt"],
+        }]
+        self.assertEqual(validator.validate(self.graph, previous=previous), [])
+        previous = self.advance()
+        self.graph["checkpoint"]["jobs"] = [self.native_job(action_id="another-work")]
+        for prior in (None, previous):
+            with self.subTest(previous=prior is not None):
+                self.assertTrue(any("historically reconciled" in error for error in validator.validate(
+                    self.graph, previous=prior,
+                )))
+        self.graph["checkpoint"]["jobs"] = [
+            self.native_job(action_id="another-work", request_id="fresh-request"),
+        ]
+        self.assertEqual(validator.validate(self.graph, previous=previous), [])
+
+    def test_historical_invocation_bindings_are_checked_even_without_active_jobs(self):
+        self.running_action()
+        self.running_action("another-work")
+        self.graph["evidence"].append({
+            "id": "terminal-receipt", "kind": "audit", "path": "terminal.json", "sha256": None,
+            "provenance": "Historical host receipts.",
+        })
+        self.graph["events"].append({
+            "id": "historical", "at": self.graph["updated_at"], "revision": 1,
+            "kind": "reconciliation", "summary": "Historical dispositions.", "node_ids": [], "action_ids": [],
+            "job_reconciliations": [
+                {"previous_job": self.native_job(), "outcome": "completed", "evidence_refs": ["terminal-receipt"]},
+                {"previous_job": self.native_job(action_id="another-work"),
+                 "outcome": "completed", "evidence_refs": ["terminal-receipt"]},
+            ],
+        })
+        self.assertTrue(any("historical invocation records" in error for error in validator.validate(self.graph)))
+
+    def test_graph_and_event_timestamps_must_be_rfc3339(self):
+        self.graph["updated_at"] = "not-a-date"
+        self.graph["events"].append({
+            "id": "bad-date", "at": "not-a-date", "revision": 1,
+            "kind": "bookkeeping", "summary": "Invalid time.", "node_ids": [], "action_ids": [],
+        })
+        errors = validator.validate(self.graph)
+        self.assertTrue(any("schema updated_at:" in error for error in errors))
+        self.assertTrue(any("schema events.0.at:" in error for error in errors))
+
+    def test_missing_timestamp_dependency_fails_explicitly_instead_of_skipping_checks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "graph.json"
+            path.write_text(json.dumps(self.graph), encoding="utf-8")
+            stderr = io.StringIO()
+            with (
+                mock.patch.dict(sys.modules, {"rfc3339_validator": None}),
+                mock.patch("sys.stderr", stderr),
+            ):
+                code = validator.main([str(path)])
+        self.assertEqual(code, 2)
+        self.assertIn("missing rfc3339_validator", stderr.getvalue())
 
     def test_old_planning_or_episode_events_cannot_stand_in_for_a_new_completion(self):
         action = self.running_action()

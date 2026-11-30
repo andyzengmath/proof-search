@@ -189,8 +189,10 @@ python "<skill-dir>\scripts\validate_graph.py" `
   "C:\research\deep-think-transcripts\project-slug\research-graph.json"
 ```
 
-If it reports the missing `jsonschema` dependency, install the declared
+If it reports missing `jsonschema` or `rfc3339_validator`, install the declared
 `scripts\requirements.txt` in the appropriate environment, then rerun.
+Both are required: RFC 3339 graph/event timestamps must not silently escape
+validation when jsonschema's optional format extras are absent.
 No provider request is made. `--previous FILE` checks a staged next revision,
 append-only history, stable scopes, and immutable old evidence.
 `--check-evidence` also verifies each referenced file and its recorded hash;
@@ -309,6 +311,13 @@ or process evidence. The event summary explains the disposition. Validation
 checks the binding, not the truth of a cancellation or completion claim.
 Unknown liveness is never a terminal outcome, and unrelated bookkeeping
 events do not authorize forgetting a job.
+Current invocation identities must be unique even in a first graph revision.
+Terminal request identities and bindings remain retired in reconciliation
+history; an empty intermediate checkpoint does not make them reusable.
+A persistent agent may handle a genuinely new request with a distinct packet
+and receipt; reusing the agent/session alone is not reusing the old invocation.
+PID-only process handles are not permanent identities because operating
+systems can recycle them.
 
 | Evidence | Next action |
 | --- | --- |

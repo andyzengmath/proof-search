@@ -108,8 +108,10 @@ python "skills\proof-search\scripts\validate_graph.py" `
 python -B -m unittest discover -s "skills\proof-search\tests" -p "test_*.py"
 ```
 
-If `jsonschema` is missing, install
+If `jsonschema` or `rfc3339_validator` is missing, install
 `skills\proof-search\scripts\requirements.txt` in the appropriate environment.
+Timestamp validation requires the declared RFC 3339 dependency and fails
+explicitly when it is unavailable.
 Use `--previous FILE` for append-only revision checks and `--check-evidence`
 to verify evidence file hashes. Neither option promotes a mathematical claim.
 

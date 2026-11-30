@@ -14,6 +14,12 @@ JOB_BINDINGS = ("backend", "action_id", "input_revision", *JOB_IDENTIFIERS, "rec
 
 
 def _same_job(old, current):
+    if old.get("request_id") and current.get("request_id"):
+        # A persistent agent can handle distinct requests; the packet ID takes precedence.
+        return any(
+            old.get(key) and current.get(key) == old[key]
+            for key in ("request_id", "remote_response_id", "receipt_path")
+        )
     identifiers = [key for key in JOB_IDENTIFIERS if old.get(key)]
     if not identifiers and old.get("local_pid") is not None:
         identifiers = ["local_pid"]
@@ -24,6 +30,23 @@ def _same_job(old, current):
         and current["note"] == old["note"]
         and (old["action_id"] is None or current["action_id"] == old["action_id"])
     )
+
+
+def _validate_invocation_identities(jobs, events, errors):
+    historical = [
+        record["previous_job"]
+        for event in events
+        for record in event.get("job_reconciliations", [])
+        if any(record["previous_job"].get(key) for key in JOB_IDENTIFIERS)
+    ]
+    for index, job in enumerate(jobs):
+        if any(_same_job(previous, job) for previous in jobs[:index]):
+            errors.append("Duplicate active job identity; one invocation cannot bind multiple jobs.")
+        if any(_same_job(previous, job) for previous in historical):
+            errors.append("An active job reuses a historically reconciled invocation.")
+    for index, job in enumerate(historical):
+        if any(_same_job(previous, job) for previous in historical[:index]):
+            errors.append("Conflicting or duplicate historical invocation records.")
 
 
 def _validate_job_history(previous_jobs, current_jobs, new_events, errors):
@@ -58,9 +81,14 @@ def _validate_job_history(previous_jobs, current_jobs, new_events, errors):
 
 def validate(graph, *, previous=None, graph_path=None, check_evidence=False):
     from jsonschema import Draft202012Validator, FormatChecker
+    from rfc3339_validator import validate_rfc3339
 
     schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
-    validator = Draft202012Validator(schema, format_checker=FormatChecker())
+    format_checker = FormatChecker()
+    format_checker.checks("date-time")(
+        lambda value: not isinstance(value, str) or validate_rfc3339(value.upper())
+    )
+    validator = Draft202012Validator(schema, format_checker=format_checker)
     errors = [f"schema {'.'.join(map(str, error.absolute_path))}: {error.message}"
               for error in validator.iter_errors(graph)]
     if errors:
@@ -149,6 +177,7 @@ def validate(graph, *, previous=None, graph_path=None, check_evidence=False):
     for identifier in frontier:
         if identifier in actions and actions[identifier]["status"] in {"completed", "failed", "cancelled"}:
             errors.append(f"Terminal action {identifier} remains on the active frontier.")
+    _validate_invocation_identities(graph["checkpoint"]["jobs"], graph["events"], errors)
     for job in graph["checkpoint"]["jobs"]:
         action_id = job["action_id"]
         if action_id is not None:
@@ -248,9 +277,11 @@ def main(argv=None):
         previous = json.loads(args.previous.read_text(encoding="utf-8")) if args.previous else None
         errors = validate(graph, previous=previous, graph_path=args.graph, check_evidence=args.check_evidence)
     except ModuleNotFoundError as error:
-        if error.name != "jsonschema":
+        if error.name not in {"jsonschema", "rfc3339_validator"}:
             raise
-        sys.stderr.write("proof-search: missing jsonschema; install scripts\\requirements.txt and rerun.\n")
+        sys.stderr.write(
+            f"proof-search: missing {error.name}; install scripts\\requirements.txt and rerun.\n"
+        )
         return 2
     except (OSError, UnicodeError, json.JSONDecodeError) as error:
         sys.stderr.write(f"proof-search: {error}\n")

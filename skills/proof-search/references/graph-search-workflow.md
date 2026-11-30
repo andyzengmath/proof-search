@@ -162,6 +162,11 @@ Do not downgrade a theorem just because its output has not been materialized.
 An imported theorem may be an accepted leaf at its stated scope with
 `acceptance_basis` explicitly declaring inherited audit. Do not imply that
 bootstrap reconstructed the proof closure or reran calculations.
+An accepted node with incoming inferences is not a leaf: at least one
+accepted route must have grounded premises. Rejecting its last route does
+not turn it into independent evidence. Represent an independent inherited
+proof as a separate accepted leaf and a checked inference; retain withdrawn
+inferences with their rejected status instead of deleting or retargeting them.
 
 Before acceptance, require the exact-scope argument, evidence, and independent
 scrutiny specified by the research protocol. Numerical searches propose
@@ -214,6 +219,9 @@ outcome in `summary`, affected action/node IDs, `evidence_refs`, and `usage`
 (reasoning turns, native runs, wall minutes). Unknown measurements are null,
 not fabricated zeros. Count fresh reviewers separately from internal turns,
 qualification, recovery, and reused reports.
+Every transition to a completed action requires a newly appended episode
+event naming that action at the new revision. A prior planning, launch, or
+episode reference is not this stage's outcome.
 
 Fork a new node for a scope/statement change. Preserve valid older theorems.
 If a proof defect is found, mark affected claims disputed and evidence
@@ -283,6 +291,24 @@ For native agents, a checkpoint job uses `backend: native`, an actual
 and `receipt_path`. A native agent ID is not an Azure `remote_response_id`.
 Keep the latter null unless an actual remote response ID exists. Ordinary
 native calculations can still use `local_pid` without agent fields.
+A running native job needs a concrete tracking identity: a PID for a native
+calculation, an actual remote ID, or complete request/agent/receipt bindings.
+If those are unavailable, retain the job as `unknown`, not untrackable `running`.
+
+Across revisions, retain every unresolved job and its known backend, action,
+input revision, request/agent/response IDs, and receipt path. Unknown values
+may be filled in after reconciliation; known bindings cannot be reassigned.
+For a legacy job without any tracking identity, preserve its original note
+as the matching anchor until identification; put new narrative in events.
+
+To remove a terminally reconciled job from the active checkpoint, append an
+event with `job_reconciliations`. Each entry contains `previous_job` (the exact
+previous checkpoint job object), `outcome` (`completed`, `failed`, `cancelled`,
+or `not_started`), and nonempty `evidence_refs` identifying the original host
+or process evidence. The event summary explains the disposition. Validation
+checks the binding, not the truth of a cancellation or completion claim.
+Unknown liveness is never a terminal outcome, and unrelated bookkeeping
+events do not authorize forgetting a job.
 
 | Evidence | Next action |
 | --- | --- |

@@ -9,6 +9,51 @@ from pathlib import Path
 
 
 SCHEMA = Path(__file__).parents[1] / "references" / "research-graph.schema.json"
+JOB_IDENTIFIERS = ("request_id", "agent_id", "remote_response_id")
+JOB_BINDINGS = ("backend", "action_id", "input_revision", *JOB_IDENTIFIERS, "receipt_path")
+
+
+def _same_job(old, current):
+    identifiers = [key for key in JOB_IDENTIFIERS if old.get(key)]
+    if not identifiers and old.get("local_pid") is not None:
+        identifiers = ["local_pid"]
+    if identifiers:
+        return any(current.get(key) == old[key] for key in identifiers)
+    return (
+        current["backend"] == old["backend"]
+        and current["note"] == old["note"]
+        and (old["action_id"] is None or current["action_id"] == old["action_id"])
+    )
+
+
+def _validate_job_history(previous_jobs, current_jobs, new_events, errors):
+    reconciled = [
+        record["previous_job"]
+        for event in new_events
+        for record in event.get("job_reconciliations", [])
+    ]
+    for job in reconciled:
+        if job not in previous_jobs:
+            errors.append("Job reconciliation does not bind an exact previous job record.")
+    matched = set()
+    for old in previous_jobs:
+        candidates = [
+            (index, current) for index, current in enumerate(current_jobs)
+            if _same_job(old, current)
+        ]
+        if not candidates:
+            if old not in reconciled:
+                errors.append("Unresolved job disappeared without an evidence-bound job reconciliation.")
+            continue
+        if old in reconciled:
+            errors.append("A terminally reconciled job remains in the active checkpoint.")
+        if len(candidates) != 1 or candidates[0][0] in matched:
+            errors.append("Distinct job identities were duplicated or collapsed.")
+            continue
+        index, current = candidates[0]
+        matched.add(index)
+        if any(old.get(key) is not None and current.get(key) != old[key] for key in JOB_BINDINGS):
+            errors.append("An existing job's known action/input/identity binding changed.")
 
 
 def validate(graph, *, previous=None, graph_path=None, check_evidence=False):
@@ -47,9 +92,11 @@ def validate(graph, *, previous=None, graph_path=None, check_evidence=False):
         references(node["assumption_ids"], nodes, node["id"])
         references(node["evidence_refs"], evidence, node["id"])
     accepted_edges = {}
+    conclusions = set()
     for inference in graph["inferences"]:
         references(inference["premise_ids"] + [inference["conclusion_id"]], nodes, inference["id"])
         references(inference["evidence_refs"], evidence, inference["id"])
+        conclusions.add(inference["conclusion_id"])
         if inference["status"] == "accepted":
             accepted_edges.setdefault(inference["conclusion_id"], []).append(inference)
 
@@ -62,7 +109,8 @@ def validate(graph, *, previous=None, graph_path=None, check_evidence=False):
             node = nodes[identifier]
             edges = accepted_edges.get(identifier, [])
             if (set(node["assumption_ids"]) <= grounded
-                    and (not edges or any(set(edge["premise_ids"]) <= grounded for edge in edges))):
+                    and (identifier not in conclusions
+                         or any(set(edge["premise_ids"]) <= grounded for edge in edges))):
                 newly_grounded.add(identifier)
         if not newly_grounded:
             break
@@ -82,12 +130,18 @@ def validate(graph, *, previous=None, graph_path=None, check_evidence=False):
         references(event["node_ids"], nodes, event["id"])
         references(event["action_ids"], actions, event["id"])
         references(event.get("evidence_refs", []), evidence, event["id"])
+        for record in event.get("job_reconciliations", []):
+            references(record["evidence_refs"], evidence, event["id"])
+            action_id = record["previous_job"]["action_id"]
+            if action_id is not None:
+                references([action_id], actions, event["id"])
         if not previous_revision <= event["revision"] <= graph["revision"]:
             errors.append(f"Event {event['id']} has an inconsistent revision.")
         previous_revision = event["revision"]
     for action in graph["actions"]:
         if action["status"] == "completed" and not any(
-            action["id"] in event["action_ids"] for event in graph["events"]
+            event["kind"] == "episode" and action["id"] in event["action_ids"]
+            for event in graph["events"]
         ):
             errors.append(f"Completed action {action['id']} has no recorded outcome event.")
     frontier = graph["checkpoint"]["frontier_action_ids"]
@@ -106,6 +160,11 @@ def validate(graph, *, previous=None, graph_path=None, check_evidence=False):
                 errors.append(f"Live job action {action_id} is not running.")
         if job["input_revision"] is not None and job["input_revision"] > graph["revision"]:
             errors.append("A job refers to a future graph revision.")
+        if (job["backend"] == "native" and job["status"] == "running"
+                and not (job["local_pid"] or job["remote_response_id"] or (
+                    job.get("request_id") and job.get("agent_id") and job.get("receipt_path")
+                ))):
+            errors.append("A running native job requires a tracking identity, not only an action.")
         native_fields = any(job.get(key) is not None for key in ("request_id", "agent_id", "receipt_path"))
         if native_fields:
             if job["backend"] != "native":
@@ -120,6 +179,7 @@ def validate(graph, *, previous=None, graph_path=None, check_evidence=False):
         if previous_errors:
             errors.append("Previous graph is structurally invalid; reconcile before replacing it.")
         else:
+            new_events = graph["events"][len(previous["events"]):]
             if graph["revision"] != previous["revision"] + 1:
                 errors.append("The next revision must increment the previous revision by one.")
             if graph["project"] != previous["project"] or graph["mission"]["statement"] != previous["mission"]["statement"]:
@@ -137,6 +197,22 @@ def validate(graph, *, previous=None, graph_path=None, check_evidence=False):
                 new = nodes.get(old["id"])
                 if new is None or new["statement"] != old["statement"] or new["scope"] != old["scope"]:
                     errors.append(f"Node {old['id']} changed scope/statement or disappeared; fork a new node.")
+            for old in previous["inferences"]:
+                current = collections["inferences"].get(old["id"])
+                if (current is None or current["premise_ids"] != old["premise_ids"]
+                        or current["conclusion_id"] != old["conclusion_id"]):
+                    errors.append(f"Inference {old['id']} disappeared or changed endpoints; retain it and create a new ID.")
+            old_actions = {row["id"]: row for row in previous["actions"]}
+            for action in graph["actions"]:
+                if (action["status"] == "completed"
+                        and old_actions.get(action["id"], {}).get("status") != "completed"
+                        and not any(event["kind"] == "episode"
+                                    and event["revision"] == graph["revision"]
+                                    and action["id"] in event["action_ids"] for event in new_events)):
+                    errors.append(f"Completion of {action['id']} requires a newly appended episode outcome.")
+            _validate_job_history(
+                previous["checkpoint"]["jobs"], graph["checkpoint"]["jobs"], new_events, errors,
+            )
     if check_evidence:
         if graph_path is None:
             errors.append("Evidence validation requires the graph's actual path.")

@@ -34,6 +34,28 @@ class ProofGraphTests(unittest.TestCase):
             "evidence_refs": ["proof"],
         })
 
+    def running_action(self, identifier="work"):
+        action = {
+            "id": identifier, "lane": "developed", "strategy": "Check the root bridge.",
+            "operator": "audit", "status": "running", "target_ids": ["prove-p"],
+            "requires_node_ids": [], "input_refs": [], "question": "Does the candidate work?",
+            "expected_output": "A checked result or exact gap.", "success_effect": "Advance the bridge.",
+            "failure_effect": "Record the counterexample.", "stop_condition": "One bounded audit.",
+            "score": None, "budget": {"reasoning_turns": 1, "wall_minutes": 5, "authorization": "Test fixture."},
+        }
+        self.graph["actions"].append(action)
+        return action
+
+    def advance(self):
+        previous = copy.deepcopy(self.graph)
+        self.graph["revision"] += 1
+        self.graph["updated_at"] = "2026-11-29T17:00:00Z"
+        self.graph["events"].append({
+            "id": "next-event", "at": self.graph["updated_at"], "revision": self.graph["revision"],
+            "kind": "bookkeeping", "summary": "A local checkpoint update.", "node_ids": [], "action_ids": [],
+        })
+        return previous
+
     def test_bad_cross_reference_and_unaccepted_root_are_rejected(self):
         self.assertEqual(validator.validate(self.graph), [])
         self.graph["nodes"][0]["assumption_ids"] = ["missing"]
@@ -60,6 +82,26 @@ class ProofGraphTests(unittest.TestCase):
         self.assertTrue(any("Unproved" in error for error in validator.validate(self.graph)))
         self.graph["nodes"][0]["status"] = "open"
         self.assertEqual(validator.validate(self.graph), [])
+
+    def test_withdrawing_or_deleting_support_does_not_turn_a_conclusion_into_a_leaf(self):
+        self.accept("prove-p")
+        leaf = copy.deepcopy(self.graph["nodes"][0])
+        leaf.update(id="independent-lemma", kind="claim", statement="A separately proved lemma.")
+        self.graph["nodes"].append(leaf)
+        self.edge("only-route", ["independent-lemma"], "prove-p")
+        self.graph["mission"].update(status="resolved", resolution_node_id="prove-p")
+        self.assertEqual(validator.validate(self.graph), [])
+        previous = self.advance()
+        for state in ("rejected", "proposed"):
+            self.graph["inferences"][0]["status"] = state
+            with self.subTest(state=state):
+                self.assertTrue(any("Unproved" in error for error in validator.validate(
+                    self.graph, previous=previous,
+                )))
+        self.graph["inferences"] = []
+        self.assertTrue(any("Inference only-route disappeared" in error for error in validator.validate(
+            self.graph, previous=previous,
+        )))
 
     def test_previous_revision_protects_history_scope_and_evidence(self):
         self.accept("prove-p")
@@ -96,6 +138,88 @@ class ProofGraphTests(unittest.TestCase):
         errors = validator.validate(self.graph)
         self.assertTrue(any("action ID and input revision" in error for error in errors))
         self.assertTrue(any("returned agent ID" in error for error in errors))
+
+    def test_running_native_jobs_need_identity_but_pid_only_calculations_still_work(self):
+        self.running_action()
+        job = {
+            "action_id": "work", "backend": "native", "status": "running",
+            "remote_response_id": None, "local_pid": None, "input_revision": 1,
+            "note": "The selected native calculation.",
+        }
+        self.graph["checkpoint"]["jobs"] = [job]
+        self.assertTrue(any("tracking identity" in error for error in validator.validate(self.graph)))
+        job["local_pid"] = 123
+        self.assertEqual(validator.validate(self.graph), [])
+        job.update(local_pid=None, status="unknown")
+        self.assertEqual(validator.validate(self.graph), [])
+
+    def test_unknown_job_cannot_disappear_without_a_bound_terminal_record(self):
+        job = {
+            "action_id": None, "backend": "deep-think", "status": "unknown",
+            "remote_response_id": None, "local_pid": None, "input_revision": None,
+            "note": "An unreconciled legacy request.",
+        }
+        self.graph["checkpoint"]["jobs"] = [job]
+        previous = self.advance()
+        self.graph["checkpoint"]["jobs"] = []
+        self.assertTrue(any("job disappeared" in error for error in validator.validate(
+            self.graph, previous=previous,
+        )))
+        self.graph["evidence"].append({
+            "id": "terminal-receipt", "kind": "audit", "path": "terminal.json", "sha256": None,
+            "provenance": "Original host cancellation result.",
+        })
+        self.graph["events"][-1]["job_reconciliations"] = [{
+            "previous_job": copy.deepcopy(job), "outcome": "cancelled", "evidence_refs": ["terminal-receipt"],
+        }]
+        self.assertEqual(validator.validate(self.graph, previous=previous), [])
+        self.graph["events"][-1]["job_reconciliations"][0]["previous_job"]["note"] = "A different attempt."
+        self.assertTrue(any("exact previous job" in error for error in validator.validate(
+            self.graph, previous=previous,
+        )))
+
+    def test_known_native_invocation_cannot_change_action_or_input_revision(self):
+        self.running_action()
+        self.running_action("another-work")
+        job = {
+            "action_id": "work", "backend": "native", "status": "running",
+            "remote_response_id": None, "local_pid": None, "input_revision": 1,
+            "request_id": "request-uuid", "agent_id": "agent-id", "receipt_path": "receipt.json",
+            "note": "Frozen native invocation.",
+        }
+        self.graph["checkpoint"]["jobs"] = [job]
+        previous = self.advance()
+        self.assertEqual(validator.validate(self.graph, previous=previous), [])
+        job.update(action_id="another-work", input_revision=2)
+        self.assertTrue(any("binding changed" in error for error in validator.validate(
+            self.graph, previous=previous,
+        )))
+
+    def test_old_planning_or_episode_events_cannot_stand_in_for_a_new_completion(self):
+        action = self.running_action()
+        self.graph["events"].append({
+            "id": "planned", "at": self.graph["updated_at"], "revision": 1,
+            "kind": "planning", "summary": "Audit planned.", "node_ids": [], "action_ids": ["work"],
+        })
+        previous = self.advance()
+        action["status"] = "completed"
+        self.assertTrue(any("newly appended episode" in error for error in validator.validate(
+            self.graph, previous=previous,
+        )))
+        for graph in (previous, self.graph):
+            graph["events"][0].update(
+                kind="episode", evidence_refs=[],
+                usage={"reasoning_turns": 0, "native_runs": 0, "wall_minutes": 0},
+            )
+        self.assertTrue(any("newly appended episode" in error for error in validator.validate(
+            self.graph, previous=previous,
+        )))
+        self.graph["events"][-1].update(
+            kind="episode", action_ids=["work"], evidence_refs=[],
+            summary="The bounded audit was inconclusive; the root remains open.",
+            usage={"reasoning_turns": 1, "native_runs": 1, "wall_minutes": None},
+        )
+        self.assertEqual(validator.validate(self.graph, previous=previous), [])
 
     def test_evidence_paths_are_resolved_from_graph_and_hashes_are_checked(self):
         self.accept("prove-p")

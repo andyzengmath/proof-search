@@ -31,8 +31,11 @@ For a project-local installation, use the project's
 `.github\skills\proof-search` as the destination. For other agents, copy the
 same payload into that agent's supported skill directory.
 
-Install and configure `deep-think` separately before substantive mathematical
-work. Planning and JSON administration do not require an Azure request.
+Install `deep-think` separately before substantive mathematical work. Its
+native workflow prefers advertised Astra 6.2 over 6 and ultra over max.
+Code, GitHub Copilot, Codex, and other hosts share the records, but Astra
+availability is host-dependent. Planning and JSON administration do not
+require any model request or Azure credentials.
 
 ## Use
 
@@ -49,7 +52,11 @@ The agent locates the existing project rather than creating a new history
 when its working directory changes. It records the selected action's scope,
 expected outputs, priority rationale, and budget before expensive work.
 After each episode, it preserves partial results, new evidence, unresolved
-obligations, and a resumable frontier.
+obligations, and a resumable frontier. After each completed research update
+or proof-verification stage, the coordinator must **commit -> push -> verify
+the remote commit -> continue research**. Only publishable stage changes
+are included; unrelated or private records stay out. Publication failure
+pauses the next research action rather than silently skipping the checkpoint.
 
 If another coordinator already selected an action, the skill honors that
 contract instead of starting a second search loop.
@@ -63,6 +70,9 @@ contract instead of starting a second search loop.
 | `references\research-protocol.md` | Proof, counterexample, and audit standards |
 | `references\research-graph.schema.json` | Version-1 graph format |
 | `assets\research-graph.template.json` | Empty new-project template, not live research data |
+| `scripts\validate_graph.py` | Structural and semantic search-state validation, not proof verification |
+| `scripts\requirements.txt` | JSON Schema validator dependency |
+| `tests\test_validate_graph.py` | Focused graph integrity regression tests |
 
 The graph format is compatible with the version-1 graph used by Deep Think.
 Keep one authoritative graph per stable project. Do not migrate or replace
@@ -76,6 +86,9 @@ existing records merely to install this skill.
 - Heuristic priorities are not admissible A* estimates or success guarantees.
 - A budget limit or empty known frontier does not exhaust all mathematical ideas.
 - Unknown legacy jobs remain visible; stopping a poller is not remote cancellation.
+- Native preparation, delivery, assessment, and mathematical acceptance are separate.
+- Progress is measured by missing root implications, not percentages from task counts.
+- Independent audits use fresh workers and full frozen source bodies, not prior positive verdicts.
 
 Store credentials and live project records outside this repository. The
 ignore rules exclude common research-state and credential-file names, but
@@ -85,8 +98,22 @@ review the exact staged files before publishing.
 
 Keep `SKILL.md` concise and load longer references only when needed.
 The behavioral acceptance cases are in `tests\skill-scenarios.md`.
-Use an existing JSON Schema validator for the bundled template and any
-project graph; cross-reference and mathematical-scope checks remain separate.
+The bundled validator checks the schema, cross-references, grounded AND/OR
+dependencies, job bindings, and revision history. It cannot verify proofs,
+source applicability, shared witnesses, or job liveness.
+
+```powershell
+python "skills\proof-search\scripts\validate_graph.py" `
+  "skills\proof-search\assets\research-graph.template.json"
+python -B -m unittest discover -s "skills\proof-search\tests" -p "test_*.py"
+```
+
+If `jsonschema` or `rfc3339_validator` is missing, install
+`skills\proof-search\scripts\requirements.txt` in the appropriate environment.
+Timestamp validation requires the declared RFC 3339 dependency and fails
+explicitly when it is unavailable.
+Use `--previous FILE` for append-only revision checks and `--check-evidence`
+to verify evidence file hashes. Neither option promotes a mathematical claim.
 
 The Skill Creator packager can produce `dist\proof-search.skill` from
 `skills\proof-search`. Build outputs are not committed; installable sources

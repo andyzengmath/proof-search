@@ -216,6 +216,11 @@
         "node_ids": {"$ref": "#/$defs/ids"},
         "action_ids": {"$ref": "#/$defs/ids"},
         "evidence_refs": {"$ref": "#/$defs/ids"},
+        "job_reconciliations": {
+          "type": "array",
+          "minItems": 1,
+          "items": {"$ref": "#/$defs/job_reconciliation"}
+        },
         "usage": {
           "type": "object",
           "additionalProperties": false,
@@ -232,6 +237,16 @@
         "then": {"required": ["evidence_refs", "usage"]}
       }]
     },
+    "job_reconciliation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["previous_job", "outcome", "evidence_refs"],
+      "properties": {
+        "previous_job": {"$ref": "#/$defs/job"},
+        "outcome": {"enum": ["completed", "failed", "cancelled", "not_started"]},
+        "evidence_refs": {"$ref": "#/$defs/ids", "minItems": 1}
+      }
+    },
     "job": {
       "type": "object",
       "additionalProperties": false,
@@ -243,7 +258,10 @@
         "remote_response_id": {"type": ["string", "null"]},
         "local_pid": {"type": ["integer", "null"], "minimum": 1},
         "input_revision": {"type": ["integer", "null"], "minimum": 1},
-        "note": {"$ref": "#/$defs/text"}
+        "note": {"$ref": "#/$defs/text"},
+        "request_id": {"type": ["string", "null"]},
+        "agent_id": {"type": ["string", "null"]},
+        "receipt_path": {"type": ["string", "null"]}
       }
     }
   }

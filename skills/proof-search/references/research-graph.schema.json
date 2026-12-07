@@ -228,6 +228,8 @@
           "properties": {
             "reasoning_turns": {"type": ["integer", "null"], "minimum": 0},
             "native_runs": {"type": ["integer", "null"], "minimum": 0},
+            "m365_runs": {"type": ["integer", "null"], "minimum": 0},
+            "credits": {"type": ["number", "null"], "minimum": 0},
             "wall_minutes": {"type": ["number", "null"], "minimum": 0}
           }
         }
@@ -253,7 +255,7 @@
       "required": ["action_id", "backend", "status", "remote_response_id", "local_pid", "input_revision", "note"],
       "properties": {
         "action_id": {"anyOf": [{"$ref": "#/$defs/id"}, {"type": "null"}]},
-        "backend": {"enum": ["deep-think", "native"]},
+        "backend": {"enum": ["deep-think", "native", "m365"]},
         "status": {"enum": ["queued", "running", "unknown"]},
         "remote_response_id": {"type": ["string", "null"]},
         "local_pid": {"type": ["integer", "null"], "minimum": 1},
@@ -261,6 +263,8 @@
         "note": {"$ref": "#/$defs/text"},
         "request_id": {"type": ["string", "null"]},
         "agent_id": {"type": ["string", "null"]},
+        "transport": {"type": ["string", "null"], "enum": ["cowork", "chat", null]},
+        "message_id": {"type": ["string", "null"]},
         "receipt_path": {"type": ["string", "null"]}
       }
     }

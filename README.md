@@ -33,6 +33,8 @@ same payload into that agent's supported skill directory.
 
 Install `deep-think` separately before substantive mathematical work. Its
 native workflow prefers advertised Astra 6.2 over 6 and ultra over max.
+Explicitly authorized M365 execution supports its `ensemble-ultra` default
+profile or `max-strict`, with separate task/message identities and receipts.
 Code, GitHub Copilot, Codex, and other hosts share the records, but Astra
 availability is host-dependent. Planning and JSON administration do not
 require any model request or Azure credentials.
@@ -86,7 +88,7 @@ existing records merely to install this skill.
 - Heuristic priorities are not admissible A* estimates or success guarantees.
 - A budget limit or empty known frontier does not exhaust all mathematical ideas.
 - Unknown legacy jobs remain visible; stopping a poller is not remote cancellation.
-- Native preparation, delivery, assessment, and mathematical acceptance are separate.
+- Preparation, native/M365 delivery, assessment, and mathematical acceptance are separate.
 - Progress is measured by missing root implications, not percentages from task counts.
 - Independent audits use fresh workers and full frozen source bodies, not prior positive verdicts.
 
@@ -101,6 +103,9 @@ The behavioral acceptance cases are in `tests\skill-scenarios.md`.
 The bundled validator checks the schema, cross-references, grounded AND/OR
 dependencies, job bindings, and revision history. It cannot verify proofs,
 source applicability, shared witnesses, or job liveness.
+M365 jobs retain their local request/receipt and original task/message pair;
+reusing a retired invocation under another local UUID is rejected. Optional
+`m365_runs` and `credits` keep usage separate from `native_runs`.
 
 ```powershell
 python "skills\proof-search\scripts\validate_graph.py" `

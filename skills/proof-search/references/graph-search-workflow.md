@@ -7,14 +7,14 @@ oracle. It complements `research-protocol.md`.
 
 Keep one `research-graph.json` in the original
 `deep-think-transcripts\<project>` directory. Its `schema_version` remains 1.
-Use the bundled `research-graph.schema.json`; the optional native job fields
+Use the bundled `research-graph.schema.json`; optional native/M365 job fields
 are backward-compatible. Do not add a competing graph inside a new backend's
 record directory.
 
 The graph is authoritative for **search state**, not mathematical truth.
 Proofs, exact calculations, primary sources, and audits remain in their
 original or frozen files, referenced by evidence IDs. The mathematical
-runner alone owns its native packets/receipts, legacy state/context files,
+runner alone owns its native/M365 packets/receipts, legacy state/context files,
 transcripts, and locks.
 
 For a genuinely new project, adapt `..\assets\research-graph.template.json`.
@@ -39,8 +39,9 @@ the graph directory, unless the evidence path is absolute.
 3. Validate its schema, IDs, cross-references, revision, accepted dependency
    closure, and evidence. An invalid graph blocks promotion/new submissions;
    never silently reset it.
-4. Reconcile checkpoint jobs against actual native IDs, receipts, and known
-   processes. A historical `running` label is not liveness evidence.
+4. Reconcile checkpoint jobs against actual native or runtime task/message
+   IDs, receipts, and known processes. A historical `running` label is not
+   liveness evidence.
 5. Read the mission and the selected branch's full proof/source closure.
    Record a bounded action and budget before execution.
 6. Reconcile the previous stage's Git checkpoint before new research. If its
@@ -109,14 +110,20 @@ branch. After two repairs merely shift the same finite-order zero set,
 require a mechanism, uniform estimate, new freedom, or decisive obstruction.
 Another coefficient must earn its cost. Parking is not refutation.
 
-## Source packets and native workers
+## Source packets and execution backends
 
 Use `deep-think` for substantive mathematics. Its default uses native Astra
 agents with capability-checked model/effort settings, not Azure. The same
 portable recorder can be driven by Code, GitHub Copilot, Codex, or another
 compatible host; unavailable model access must be reported honestly.
 
-Freeze one full packet per native invocation, binding action ID, input graph
+Explicitly authorized M365 `max-strict`/`ensemble-ultra` profiles use
+deep-think's `references\m365-backend.md`. Fable Chat effort is unexposed,
+not `max`; runtime requests require exact live model/effort support. M365
+role recommendations are advisory, not another scheduler or proof graph.
+It is never automatic native/Azure fallback.
+
+Freeze one full packet per invocation, binding action ID, input graph
 revision, source bytes/hashes, and model/effort request. A theorem inventory,
 old summary, or accepted graph label is not a substitute for required proof
 bodies. State explicitly which external premises are granted and which are
@@ -202,7 +209,7 @@ The validator checks schema, unique IDs, reference targets, accepted AND/OR
 dependency grounding, action prerequisites, root resolution identity, job
 bindings, and frontier consistency. It cannot verify the mathematical
 inference, shared-witness identity, full source applicability, independence
-of an audit, or native liveness. Those remain explicit coordinator checks.
+of an audit, or execution liveness. Those remain explicit coordinator checks.
 
 ## Persist after every episode
 
@@ -218,9 +225,11 @@ progress report in chat.
 
 Use `kind: episode` for a completed research episode. Record the actual
 outcome in `summary`, affected action/node IDs, `evidence_refs`, and `usage`
-(reasoning turns, native runs, wall minutes). Unknown measurements are null,
-not fabricated zeros. Count fresh reviewers separately from internal turns,
-qualification, recovery, and reused reports.
+(reasoning turns, native runs, wall minutes). Optional `m365_runs` and
+`credits` record M365 usage separately: never count M365 calls as native
+runs. Unknown measurements are null, not fabricated zeros. Count fresh
+reviewers separately from internal turns, qualification, metadata queries,
+recovery, and reused reports.
 Every transition to a completed action requires a newly appended episode
 event naming that action at the new revision. A prior planning, launch, or
 episode reference is not this stage's outcome.
@@ -297,8 +306,23 @@ A running native job needs a concrete tracking identity: a PID for a native
 calculation, an actual remote ID, or complete request/agent/receipt bindings.
 If those are unavailable, retain the job as `unknown`, not untrackable `running`.
 
+For M365, use `backend: m365`, actual `action_id`/`input_revision`,
+`request_id`, `receipt_path`, and `transport: cowork` or `chat`. A queued
+or running runtime job must carry both actual task `agent_id` and original
+`message_id`; `collect` reads that exact message, not the latest task run.
+Do not use native `attach` or put a task UUID in `remote_response_id`.
+Chat exposes no retrievable service IDs/liveness: keep `agent_id` and
+`message_id` null and status `unknown` while reconciling local delivery.
+Transport/message fields cannot relabel a native job.
+
+Archive terminal outcomes as graph events/evidence and remove them through
+the evidence-bound reconciliation procedure below without discarding receipts.
+A local M365 `assess` disposition and clean model scopes do not establish
+mathematical acceptance or satisfy the publication gate.
+
 Across revisions, retain every unresolved job and its known backend, action,
-input revision, request/agent/response IDs, and receipt path. Unknown values
+input revision, request/agent/response IDs, transport, original message ID,
+and receipt path. Unknown values
 may be filled in after reconciliation; known bindings cannot be reassigned.
 For a legacy job without any tracking identity, preserve its original note
 as the matching anchor until identification; put new narrative in events.
@@ -317,6 +341,8 @@ Terminal request identities and bindings remain retired in reconciliation
 history; an empty intermediate checkpoint does not make them reusable.
 A persistent agent may handle a genuinely new request with a distinct packet
 and receipt; reusing the agent/session alone is not reusing the old invocation.
+For M365, the same actual task/message pair is one invocation even if a new
+local request UUID is supplied. A message ID alone is not globally unique.
 PID-only process handles are not permanent identities because operating
 systems can recycle them.
 

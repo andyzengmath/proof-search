@@ -1,6 +1,6 @@
 ---
 name: proof-search
-description: "Use when planning or resuming sustained mathematical research, choosing proof versus counterexample strategies, assessing distance from the root goal, tracking scoped lemmas and unresolved bridges, reconciling native research jobs, or maintaining a versioned JSON AND/OR proof graph."
+description: "Use when planning or resuming sustained mathematical research, choosing proof versus counterexample strategies, assessing distance from the root goal, tracking scoped lemmas and unresolved bridges, reconciling native or explicitly authorized M365 jobs, or maintaining a versioned JSON AND/OR proof graph."
 ---
 
 # Proof Search
@@ -16,7 +16,7 @@ successful model invocation establishes mathematical truth.
 2. Locate the existing `research-graph.json` in its original workspace or
    project index. Never reset a project because the working directory changed.
 3. Read the full graph and relevant evidence. Check schema, IDs, references,
-   revision, scopes, accepted dependency closure, and actual native job state.
+   revision, scopes, accepted dependency closure, and actual execution state.
    The bundled `scripts\validate_graph.py` checks structural and graph
    consistency; it does not inspect proofs or certify source applicability.
 4. For a genuinely new project only, adapt
@@ -35,9 +35,11 @@ authorized budget before expensive work. Keep alternative strategies alive.
 Repeated finite-order repairs require an abstraction checkpoint, not an
 automatic next-coefficient request.
 
-**Mathematical worker:** use `deep-think` with a host-native Astra worker.
-Follow its actual capability selection, immutable packet, native ID,
-context-admission, and reconciliation rules. Codex and other hosts can use
+**Mathematical worker:** use `deep-think` with a host-native Astra worker by
+default. An explicitly authorized M365 `max-strict` or `ensemble-ultra`
+profile follows deep-think's M365 guide, not native `attach` commands.
+Follow the selected backend's actual capability selection, immutable packet,
+execution IDs, context-admission, and reconciliation rules. Codex and other hosts can use
 the same records, but must not assume Astra is locally selectable. Missing
 capability is an operational block, not permission for Azure or a weaker model.
 
@@ -87,7 +89,7 @@ and proceed with the next authorized action within the remaining budget.
 
 Keep the root open when only scoped progress is established. Preserve
 uncertain legacy jobs; do not blindly resubmit, drop them, or fabricate an
-adverse verdict. An explicitly authorized different native action can proceed
+adverse verdict. An explicitly authorized different action can proceed
 without claiming an old job is resolved, but it needs its own packet and
 nonduplication rationale. One blocked action need not block all strategies.
 

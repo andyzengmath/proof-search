@@ -53,10 +53,16 @@ Request checkable arguments, not hidden chain-of-thought.
 5. **Synthesis:** give the strongest defensible result, its dependency graph,
    and the next decisive bottleneck.
 
-Not every episode needs all roles. Use `deep-think`'s native model capability
-checks and frozen packets. An independent audit needs a fresh worker and no
+Not every episode needs all roles. Use `deep-think`'s native capability
+checks and frozen packets by default, or its separately authorized M365
+profile and task/message-bound lifecycle. An independent audit needs a fresh worker and no
 prior favorable verdicts. A follow-up to the constructing worker is self-review.
 Substantive repairs require checking the changed dependency closure again.
+
+M365 structured reviews bind the exact candidate hash and every canonical
+scope. Named defects require targeted repair; repeated repairs of the same
+obligation require replanning. Missing source coverage/context is inconclusive,
+not a disproof. A clean model grade is not the promotion gate.
 
 Maximum effort is a compute choice, not a correctness certificate. Requested
 settings are not observed settings. A completed agent turn, finite exact

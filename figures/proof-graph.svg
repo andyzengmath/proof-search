@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="372" viewBox="0 0 960 372" role="img" aria-labelledby="title desc">
+  <title id="title">Find the next step</title>
+  <desc id="desc">An example proof graph keeps the main theorem open. Route A needs two premises: an accepted compactness lemma and a missing uniform bound, marked as the next action. Route B, a failed monotonicity attempt, is parked without refuting the theorem.</desc>
+  <defs>
+    <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#334155"/>
+    </pattern>
+  </defs>
+  <style>
+    .label { font: 700 12px Consolas, 'Courier New', monospace; letter-spacing: 1.7px; }
+    .display { font: 72px Georgia, 'Times New Roman', serif; letter-spacing: -2.5px; }
+    .note { font: 19px 'Segoe UI', Arial, sans-serif; fill: #cbd5e1; }
+    .entry { font: 600 18px 'Segoe UI', Arial, sans-serif; fill: #f8fafc; }
+    .detail { font: 14px 'Segoe UI', Arial, sans-serif; fill: #cbd5e1; }
+  </style>
+  <rect x="1" y="1" width="958" height="370" rx="26" fill="#020617" stroke="#334155" stroke-width="2"/>
+  <rect x="474" y="22" width="464" height="328" rx="18" fill="url(#dots)"/>
+  <circle cx="49" cy="57" r="4" fill="#86efac"/>
+  <text class="label" x="62" y="61" fill="#86efac">SCOPE-AWARE SEARCH</text>
+  <text class="display" x="43" y="152" fill="#f8fafc">Find the</text>
+  <text class="display" x="43" y="228" fill="#86efac">next step.</text>
+  <text class="note" x="47" y="284">One graph of what's proved,</text>
+  <text class="note" x="47" y="309">what's open, and what's next.</text>
+
+  <rect x="492" y="32" width="426" height="308" rx="17" fill="#0b1022" stroke="#334155"/>
+  <text class="label" x="516" y="64" fill="#cbd5e1">PROOF GRAPH</text>
+  <text class="label" x="894" y="64" text-anchor="end" fill="#94a3b8">EXAMPLE</text>
+
+  <rect x="516" y="80" width="378" height="46" rx="10" fill="#111a2e" stroke="#334155"/>
+  <text class="entry" x="532" y="102">Main theorem</text>
+  <text class="detail" x="532" y="119">Open until a route is grounded</text>
+  <text class="label" x="878" y="104" text-anchor="end" fill="#cbd5e1">ROOT</text>
+
+  <path d="M536 126v185m0-132h16m-16 53h16m-16 79h16" fill="none" stroke="#64748b" stroke-width="1.5"/>
+  <text class="label" x="552" y="150" fill="#94a3b8">ROUTE A · AND</text>
+  <text class="label" x="552" y="281" fill="#94a3b8">ROUTE B · OR</text>
+
+  <rect x="552" y="158" width="342" height="42" rx="10" fill="#111a2e" stroke="#334155"/>
+  <text class="entry" x="568" y="177">Compactness lemma</text>
+  <text class="detail" x="568" y="193">Checked at its exact scope</text>
+  <text class="label" x="878" y="178" text-anchor="end" fill="#93c5fd">ACCEPTED</text>
+
+  <rect x="552" y="208" width="342" height="48" rx="10" fill="#10231f" stroke="#3b8463"/>
+  <text class="entry" x="568" y="230">Uniform bound</text>
+  <text class="detail" x="568" y="247">Missing; decides route A</text>
+  <rect x="754" y="220" width="124" height="24" rx="12" fill="#86efac"/>
+  <text class="label" x="816" y="236" text-anchor="middle" fill="#052e16">NEXT ACTION</text>
+
+  <rect x="552" y="290" width="342" height="42" rx="10" fill="#111a2e" stroke="#334155"/>
+  <text class="entry" x="568" y="309">Monotonicity route</text>
+  <text class="detail" x="568" y="325">Failed; the theorem stays open</text>
+  <text class="label" x="878" y="310" text-anchor="end" fill="#fcd34d">PARKED</text>
+</svg>

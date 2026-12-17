@@ -118,10 +118,12 @@ portable recorder can be driven by Code, GitHub Copilot, Codex, or another
 compatible host; unavailable model access must be reported honestly.
 
 Explicitly authorized M365 `max-strict`/`ensemble-ultra` profiles use
-deep-think's `references\m365-backend.md`. Fable Chat effort is unexposed,
-not `max`; runtime requests require exact live model/effort support. M365
-role recommendations are advisory, not another scheduler or proof graph.
-It is never automatic native/Azure fallback.
+deep-think's `references\m365-backend.md`. Chat `max` counts only where
+deep-think's live catalog shows the account's model selector offers it;
+otherwise Fable Chat effort is unknown, not `max`. Runtime requests require
+exact live model/effort support. M365 role recommendations are advisory,
+not another scheduler or proof graph. It is never automatic native/Azure
+fallback.
 
 Freeze one full packet per invocation, binding action ID, input graph
 revision, source bytes/hashes, and model/effort request. A theorem inventory,

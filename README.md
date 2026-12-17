@@ -4,7 +4,7 @@
 that takes many sessions. It takes one bounded action at a time, keeps every
 result and failed route, and leaves the next decisive step ready.
 
-[Quick start](#quick-start) · [How a session works](#how-a-session-works) · [Models](#models) · [Research protocol](skills/proof-search/references/research-protocol.md)
+[Quick start](#quick-start) · [How a session works](#how-a-session-works) · [Models](#models) · [Interactive explorer](https://andyzengmath.github.io/proof-search/) · [Research protocol](skills/proof-search/references/research-protocol.md)
 
 ![Find the next step. An example proof graph keeps the main theorem open: route A needs an accepted compactness lemma and a missing uniform bound, marked as the next action, while route B, a failed attempt, is parked without refuting the theorem.](figures/proof-graph.svg)
 
@@ -71,6 +71,16 @@ Not every episode needs every role. An independent audit uses a fresh worker
 with the complete candidate and sources, never primed with an earlier
 favorable verdict.
 
+### Watch a graph evolve
+
+[![Animated preview: an example proof graph moves through seven revisions. A counterexample parks route B, the compactness lemma is accepted, an audit disputes the uniform bound, a repair grounds route A, and the theorem becomes ready for human review.](figures/explorer-preview.gif)](https://andyzengmath.github.io/proof-search/)
+
+[Open the explorer](https://andyzengmath.github.io/proof-search/) to step
+through the revisions and select any claim to trace its history. Drag the
+priority sliders to re-rank the frontier, and simulate a failed push to see
+research pause. The explorer is one file, [docs/index.html](docs/index.html),
+and works offline.
+
 ## Models
 
 Proof Search makes no model calls itself. Each episode's mathematics runs
@@ -125,8 +135,10 @@ See [Deep Think's models](https://github.com/andyzengmath/deep-think#models).
 
 ## Development
 
-The [figures](figures/) are editable SVGs. Keep `SKILL.md` concise; longer
-guidance belongs in the references.
+The [figures](figures/) are editable SVGs, and the
+[interactive explorer](docs/index.html) is one self-contained HTML file that
+GitHub Pages serves from `docs/`. Keep `SKILL.md` concise; longer guidance
+belongs in the references.
 
 The validator checks the schema, cross-references, grounded AND/OR
 dependencies, job bindings, and revision history. It can't verify proofs,

@@ -117,8 +117,11 @@ agents with capability-checked model/effort settings, not Azure. The same
 portable recorder can be driven by Code, GitHub Copilot, Codex, or another
 compatible host; unavailable model access must be reported honestly.
 
-Explicitly authorized M365 `max-strict`/`ensemble-ultra` profiles use
-deep-think's `references\m365-backend.md`. Chat `max` counts only where
+Explicitly authorized M365 `max`/`ultra` profiles (earlier
+`max-strict`/`ensemble-ultra`) use deep-think's `references\m365-backend.md`.
+`ultra` can run an action as parallel waves of lanes under one authorized
+call ceiling; the graph still selects the action, and draft lanes stay
+independent of one another. Chat `max` counts only where
 deep-think's live catalog shows the account's model selector offers it;
 otherwise Fable Chat effort is unknown, not `max`. Runtime requests require
 exact live model/effort support. M365 role recommendations are advisory,
@@ -316,6 +319,14 @@ Do not use native `attach` or put a task UUID in `remote_response_id`.
 Chat exposes no retrievable service IDs/liveness: keep `agent_id` and
 `message_id` null and status `unknown` while reconciling local delivery.
 Transport/message fields cannot relabel a native job.
+
+An `ultra` wave dispatches several lanes of one action together. Record each
+lane as its own job: the same `action_id` and `input_revision`, but its own
+`request_id` and `receipt_path`, with the wave ID in its note. A wave is one
+episode and one publication stage: collect and assess every delivered lane,
+then persist, validate, commit, push, and verify. Count each lane in
+`m365_runs`. Held lanes, whether a throttle or a local error stopped them,
+were never sent; they are not jobs until a later `launch-wave` dispatches them.
 
 Archive terminal outcomes as graph events/evidence and remove them through
 the evidence-bound reconciliation procedure below without discarding receipts.

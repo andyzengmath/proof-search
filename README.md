@@ -78,8 +78,9 @@ through deep-think, which uses the newest Astra your host offers (GPT-6.3
 Astra, then 6.2, then 6) at its highest effort. With explicit authorization
 it runs on M365 instead, where GPT-6.3 Astra and Fable take `max` when your
 account's live model selector offers it. The M365 `max` profile runs Astra
-alone, one call at a time. `ultra` runs one episode as parallel waves of
-Astra and Fable lanes, each lane recorded as its own job. Copilot, Codex,
+alone, one call at a time. `ultra` can run one episode as parallel waves of
+lanes: Astra plus a second family (Fable, or Opus 5.5 where Fable isn't
+offered), each lane recorded as its own job. Copilot, Codex,
 and other hosts share the same records, but which Astra is available depends
 on the host. A missing model is an operational block, not permission to use
 a weaker one. See [Deep Think's models](https://github.com/andyzengmath/deep-think#models).

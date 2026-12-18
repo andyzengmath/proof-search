@@ -323,10 +323,10 @@ Transport/message fields cannot relabel a native job.
 An `ultra` wave dispatches several lanes of one action together. Record each
 lane as its own job: the same `action_id` and `input_revision`, but its own
 `request_id` and `receipt_path`, with the wave ID in its note. A wave is one
-episode and one publication stage: collect and assess every lane, then
-persist, validate, commit, push, and verify. Count each lane in `m365_runs`.
-Lanes a throttle held back were never sent; they are not jobs until a later
-`launch-wave` dispatches them.
+episode and one publication stage: collect and assess every delivered lane,
+then persist, validate, commit, push, and verify. Count each lane in
+`m365_runs`. Held lanes, whether a throttle or a local error stopped them,
+were never sent; they are not jobs until a later `launch-wave` dispatches them.
 
 Archive terminal outcomes as graph events/evidence and remove them through
 the evidence-bound reconciliation procedure below without discarding receipts.

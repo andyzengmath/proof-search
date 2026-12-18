@@ -39,8 +39,8 @@ automatic next-coefficient request.
 default. An explicitly authorized M365 `max` or `ultra` profile (earlier
 `max-strict`/`ensemble-ultra`) follows deep-think's M365 guide, not native
 `attach` commands. An `ultra` wave runs one action's lanes in parallel: it is
-one episode, each lane is its own job, and every lane is assessed before the
-stage is published.
+one episode, each lane is its own job, and every delivered lane is assessed
+before the stage is published.
 Follow the selected backend's actual capability selection, immutable packet,
 execution IDs, context-admission, and reconciliation rules. Codex and other hosts can use
 the same records, but must not assume Astra is locally selectable. Missing

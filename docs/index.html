@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proof Search · Watch a proof graph find the next step</title>
+<meta name="description" content="Step through seven revisions of an example proof graph: rank the frontier, run bounded episodes, park failed routes, and publish every stage.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #020617; --panel: #0b1022; --panel-2: #111a2e; --line: #334155; --line-2: #475569;
+  --text: #f8fafc; --body: #cbd5e1; --muted: #94a3b8; --faint: #64748b;
+  --green: #86efac; --green-deep: #10231f; --green-line: #3b8463;
+  --blue: #93c5fd; --blue-deep: #11203a; --blue-line: #365988;
+  --violet: #c4b5fd; --violet-deep: #1b1733; --violet-line: #635389;
+  --amber: #fcd34d; --amber-deep: #241c13; --amber-line: #77532c;
+  --rose: #fda4af; --rose-deep: #2a1418; --rose-line: #9f4b57;
+  --display: "Fraunces", Georgia, "Times New Roman", serif;
+  --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", Consolas, "Courier New", monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { background: var(--bg); color-scheme: dark; }
+body {
+  margin: 0; color: var(--body); font: 16px/1.6 var(--sans);
+  background:
+    radial-gradient(1200px 600px at 85% -10%, rgba(134, 239, 172, .07), transparent 60%),
+    radial-gradient(900px 500px at -10% 30%, rgba(147, 197, 253, .06), transparent 60%),
+    radial-gradient(circle at 1px 1px, #1e293b 1px, transparent 1.2px) 0 0 / 18px 18px,
+    var(--bg);
+  min-height: 100vh;
+}
+a { color: var(--green); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { color: var(--text); }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 28px; }
+.label { font: 600 12px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.reveal { opacity: 0; transform: translateY(14px); animation: rise .8s cubic-bezier(.2, .8, .2, 1) forwards; }
+@keyframes rise { to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .reveal { animation: none; opacity: 1; transform: none; } * { transition: none !important; } }
+
+header.masthead { padding: 56px 0 26px; display: grid; grid-template-columns: 1.4fr 1fr; gap: 40px; align-items: end; }
+.kicker { display: flex; align-items: center; gap: 10px; color: var(--green); }
+.kicker i { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 14px var(--green); }
+h1 { font: 400 clamp(40px, 5.4vw, 72px)/1.02 var(--display); letter-spacing: -.02em; color: var(--text); margin: 18px 0 0; }
+h1 em { color: var(--green); font-style: italic; }
+.lede { margin: 0; font-size: 17px; color: var(--body); }
+.lede strong { color: var(--text); font-weight: 600; }
+nav.links { margin-top: 14px; font: 500 13px var(--mono); letter-spacing: .04em; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+
+.stage { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr); gap: 22px; align-items: start; }
+.panel { background: rgba(11, 16, 34, .92); border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 30px 80px -40px rgba(0, 0, 0, .9); }
+.panel-head { display: flex; justify-content: space-between; align-items: center; padding: 18px 22px 0; }
+.graph-panel { padding-bottom: 14px; }
+.graph-scroll { overflow-x: auto; }
+#graph { display: block; width: 100%; height: auto; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 4px 22px 6px; font: 500 12px var(--mono); color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.legend b { width: 12px; height: 12px; border-radius: 4px; border: 1.5px solid; display: inline-block; }
+.andor { padding: 0 22px; margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.andor code { font: 600 12px var(--mono); color: var(--body); }
+
+/* Graph */
+.edge { fill: none; stroke: var(--faint); stroke-width: 1.6; transition: stroke .5s, opacity .5s; }
+.inf[data-status="proposed"] .edge { stroke-dasharray: 5 5; }
+.inf[data-status="accepted"] .edge { stroke: var(--blue-line); stroke-width: 2; }
+.inf[data-status="parked"] .edge { stroke: var(--amber-line); stroke-dasharray: 2 6; opacity: .75; }
+.junction { fill: var(--panel); stroke: var(--line-2); stroke-width: 1.5; transition: fill .5s, stroke .5s; }
+.inf[data-status="accepted"] .junction { fill: var(--blue-deep); stroke: var(--blue); }
+.inf[data-status="parked"] .junction { fill: var(--amber-deep); stroke: var(--amber); }
+.jlabel { font: 600 10px var(--mono); letter-spacing: .08em; fill: var(--body); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.inf[data-status="parked"] .jlabel { fill: var(--amber); }
+.rlabel { font: 600 10.5px var(--mono); letter-spacing: .12em; fill: var(--muted); }
+.inf[data-status="parked"] .rlabel { fill: var(--amber); }
+.inf.hl .edge { stroke-width: 3; opacity: 1; }
+.or-badge rect { fill: var(--bg); stroke: var(--line-2); }
+.or-badge text { font: 600 10px var(--mono); letter-spacing: .1em; fill: var(--muted); text-anchor: middle; dominant-baseline: central; }
+
+.node { cursor: pointer; outline: none; transition: opacity .6s; }
+.node .box { fill: var(--panel-2); stroke: var(--line); stroke-width: 1.5; transition: fill .5s, stroke .5s, stroke-width .3s; }
+.node .title { font: 600 15px var(--sans); fill: var(--text); pointer-events: none; }
+.node .status { font: 600 10px var(--mono); letter-spacing: .12em; fill: var(--muted); pointer-events: none; transition: fill .5s; }
+.node:hover .box, .node:focus-visible .box { stroke-width: 2.5; }
+.node.selected .box { stroke-width: 2.5; stroke: var(--text); }
+.node[data-status="candidate"] .box { fill: var(--violet-deep); stroke: var(--violet-line); }
+.node[data-status="candidate"] .status { fill: var(--violet); }
+.node[data-status="review"] .box { fill: var(--violet-deep); stroke: var(--green); }
+.node[data-status="review"] .status { fill: var(--green); }
+.node[data-status="accepted"] .box { fill: var(--blue-deep); stroke: var(--blue-line); }
+.node[data-status="accepted"] .status { fill: var(--blue); }
+.node[data-status="disputed"] .box { fill: var(--rose-deep); stroke: var(--rose-line); }
+.node[data-status="disputed"] .status { fill: var(--rose); }
+.node[data-status="refuted"] .box { fill: var(--rose-deep); stroke: var(--rose-line); stroke-dasharray: 4 4; }
+.node[data-status="refuted"] .status { fill: var(--rose); }
+.node[data-status="refuted"] .title { fill: var(--muted); text-decoration: line-through; }
+.node[data-status="missing"] .box { fill: transparent; stroke: var(--amber-line); stroke-dasharray: 6 5; }
+.node[data-status="missing"] .status { fill: var(--amber); }
+.halo { fill: none; stroke: var(--green); stroke-width: 2; opacity: 0; }
+.node.is-next .halo { animation: halo 2.2s ease-in-out infinite; }
+@keyframes halo { 0%, 100% { opacity: .15; } 50% { opacity: .9; } }
+.nextpill { opacity: 0; transition: opacity .4s; pointer-events: none; }
+.node.is-next .nextpill { opacity: 1; }
+.nextpill rect { fill: var(--green); }
+.nextpill text { font: 700 9.5px var(--mono); letter-spacing: .12em; fill: #052e16; text-anchor: middle; dominant-baseline: central; }
+.is-hidden { opacity: 0; pointer-events: none; }
+
+/* Story panel */
+.story { padding: 22px 24px 24px; position: sticky; top: 18px; }
+.story h2 { font: 400 30px/1.12 var(--display); color: var(--text); margin: 12px 0 10px; letter-spacing: -.01em; }
+.story p { margin: 0 0 14px; }
+.contract { margin: 16px 0 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: rgba(17, 26, 46, .6); display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 14px; }
+.contract dt { font: 600 11px/1.9 var(--mono); letter-spacing: .1em; color: var(--muted); text-transform: uppercase; }
+.contract dd { margin: 0; color: var(--body); }
+.checkpoint { margin-top: 16px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--green-line); background: var(--green-deep); transition: background .4s, border-color .4s; }
+.checkpoint .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.checkpoint .label { color: var(--green); }
+.checkpoint p { margin: 8px 0 0; font-size: 14px; }
+.checkpoint code { font: 600 13px var(--mono); color: var(--text); }
+.checkpoint.blocked { border-color: var(--amber-line); background: var(--amber-deep); }
+.checkpoint.blocked .label { color: var(--amber); }
+.switch { display: inline-flex; align-items: center; gap: 8px; font: 500 12px var(--mono); color: var(--muted); cursor: pointer; user-select: none; }
+.switch input { appearance: none; width: 34px; height: 20px; border-radius: 99px; background: var(--line); position: relative; cursor: pointer; transition: background .3s; margin: 0; }
+.switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--text); transition: transform .3s; }
+.switch input:checked { background: var(--amber-line); }
+.switch input:checked::after { transform: translateX(14px); }
+.switch input:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.detail { margin-top: 16px; padding: 16px; border-radius: 14px; border: 1px solid var(--line-2); background: rgba(2, 6, 23, .7); }
+.detail h3 { font: 600 18px var(--sans); color: var(--text); margin: 6px 0 4px; }
+.detail .k { font: 600 11px var(--mono); letter-spacing: .1em; color: var(--muted); text-transform: uppercase; margin-top: 10px; }
+.detail p { margin: 2px 0 0; font-size: 14px; }
+.detail ol { margin: 4px 0 0; padding-left: 18px; font-size: 14px; }
+.hint { font-size: 13px; color: var(--faint); margin: 14px 0 0; }
+
+/* Timeline */
+.timeline { margin-top: 22px; padding: 18px 20px; display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; }
+.controls { display: flex; gap: 8px; }
+button { font: 600 13px var(--mono); letter-spacing: .06em; color: var(--text); background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 10px; padding: 9px 14px; cursor: pointer; transition: background .2s, border-color .2s, color .2s; }
+button:hover { border-color: var(--green-line); }
+button:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+button:disabled { opacity: .4; cursor: not-allowed; }
+button.primary { background: var(--green); color: #052e16; border-color: var(--green); }
+.steps { list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 6px; margin: 0; padding: 0; }
+.steps button { width: 100%; text-align: left; padding: 10px 12px; background: transparent; border-color: var(--line); border-radius: 12px; }
+.steps button .n { display: block; font-size: 11px; color: var(--muted); letter-spacing: .12em; }
+.steps button .t { display: block; font: 500 13px var(--sans); color: var(--body); letter-spacing: 0; margin-top: 2px; }
+.steps button[aria-current="step"] { background: var(--green-deep); border-color: var(--green-line); }
+.steps button[aria-current="step"] .n { color: var(--green); }
+.steps button.done .n::after { content: " ✓"; color: var(--green); }
+
+/* Ranker */
+section.ranker { margin-top: 22px; padding: 26px 26px 22px; }
+.ranker-head { display: grid; grid-template-columns: 1.2fr 1fr; gap: 30px; align-items: end; }
+.ranker h2 { font: 400 34px/1.1 var(--display); color: var(--text); margin: 12px 0 0; }
+.formula { font: 500 15px var(--mono); color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.formula small { display: block; margin-top: 6px; font: 400 13px var(--sans); color: var(--muted); }
+.actions { margin-top: 20px; display: grid; gap: 10px; }
+.action { display: grid; grid-template-columns: minmax(200px, 1.3fr) minmax(0, 2.6fr) 170px; gap: 18px; align-items: center; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: rgba(17, 26, 46, .55); }
+.action.top { border-color: var(--green-line); background: var(--green-deep); }
+.action .name { font: 600 15px var(--sans); color: var(--text); }
+.action .role { font: 600 11px var(--mono); letter-spacing: .1em; color: var(--muted); text-transform: uppercase; margin-top: 3px; }
+.action.top .role::after { content: " · next"; color: var(--green); }
+.knobs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.knob { display: grid; gap: 4px; font: 600 11px var(--mono); color: var(--muted); letter-spacing: .08em; }
+.knob output { color: var(--text); }
+.knob input[type="range"] { width: 100%; accent-color: var(--green); }
+.knob select { font: 600 12px var(--mono); color: var(--text); background: var(--panel); border: 1px solid var(--line-2); border-radius: 8px; padding: 3px 6px; }
+.score { display: grid; gap: 6px; }
+.score .v { font: 600 22px var(--mono); color: var(--text); text-align: right; }
+.bar { height: 6px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--blue); border-radius: 99px; transition: width .35s; }
+.action.top .bar i { background: var(--green); }
+.empty { padding: 18px; border: 1px dashed var(--line-2); border-radius: 14px; color: var(--muted); }
+.ranker-foot { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-top: 14px; font-size: 13px; color: var(--muted); }
+
+/* Principles */
+.principles { margin: 22px 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.principles .card { padding: 20px 22px; }
+.principles h3 { font: 400 22px/1.2 var(--display); color: var(--text); margin: 10px 0 6px; }
+.principles p { margin: 0; font-size: 14px; }
+footer { padding: 34px 0 48px; font-size: 13px; color: var(--faint); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+
+@media (max-width: 980px) {
+  header.masthead, .stage, .ranker-head, .principles { grid-template-columns: minmax(0, 1fr); }
+  .story { position: static; }
+  .timeline { grid-template-columns: minmax(0, 1fr); }
+  .action { grid-template-columns: 1fr; }
+  #graph { min-width: 660px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="masthead">
+    <div class="reveal">
+      <div class="kicker label"><i></i>Proof Search · interactive</div>
+      <h1>Watch a proof graph <em>find the next step.</em></h1>
+    </div>
+    <div class="reveal" style="animation-delay:.12s">
+      <p class="lede">Step through seven revisions of an <strong>example</strong> project. Failed routes stay visible, and each stage is published before the next one starts. Select a claim to trace its history.</p>
+      <nav class="links" aria-label="Related pages">
+        <a href="https://github.com/andyzengmath/proof-search">Repository</a>
+        <a href="https://github.com/andyzengmath/proof-search#how-a-session-works">How a session works</a>
+        <a href="https://andyzengmath.github.io/deep-think/">Deep Think explorer</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="stage">
+    <section class="panel graph-panel reveal" style="animation-delay:.2s" aria-label="Proof graph">
+      <div class="panel-head"><span class="label">Proof graph · example</span><span class="label" id="revLabel">Revision 1</span></div>
+      <div class="graph-scroll"><svg id="graph" viewBox="0 0 860 580" role="group" aria-label="Example proof graph. Use Tab to move between claims."></svg></div>
+      <div class="legend" aria-hidden="true">
+        <span><b style="border-color:var(--line-2)"></b>Open</span>
+        <span><b style="border-color:var(--violet);background:var(--violet-deep)"></b>Candidate</span>
+        <span><b style="border-color:var(--blue);background:var(--blue-deep)"></b>Accepted</span>
+        <span><b style="border-color:var(--rose);background:var(--rose-deep)"></b>Disputed / refuted</span>
+        <span><b style="border-color:var(--amber);border-style:dashed"></b>Missing artifact · parked route</span>
+        <span><b style="border-color:var(--green);background:var(--green)"></b>Next action</span>
+      </div>
+      <p class="andor"><code>AND</code> needs every premise. Two arrows into one claim are <code>OR</code>: alternative routes, so a failed route never refutes its goal.</p>
+    </section>
+
+    <aside class="panel story reveal" style="animation-delay:.28s" aria-live="polite">
+      <div class="label" id="stepKicker">Revision 1 · start</div>
+      <h2 id="stepTitle"></h2>
+      <p id="stepBody"></p>
+      <dl class="contract" id="contract" hidden></dl>
+      <div class="checkpoint" id="checkpoint">
+        <div class="row">
+          <span class="label" id="cpLabel">Stage published</span>
+          <label class="switch" title="See what happens when publication fails"><input type="checkbox" id="failPush">Simulate a failed push</label>
+        </div>
+        <p id="cpText"></p>
+      </div>
+      <div class="detail" id="detail" hidden></div>
+      <p class="hint" id="hint">Tip: select a claim in the graph, or use ← → to move between revisions.</p>
+    </aside>
+  </main>
+
+  <section class="panel timeline reveal" style="animation-delay:.36s" aria-label="Revisions">
+    <div class="controls">
+      <button id="prev" aria-label="Previous revision">◀</button>
+      <button id="play" class="primary" aria-label="Play through the revisions">▶ Play</button>
+      <button id="next" aria-label="Next revision">▶</button>
+    </div>
+    <ol class="steps" id="steps"></ol>
+  </section>
+
+  <section class="panel ranker reveal" style="animation-delay:.44s" aria-label="Rank the frontier">
+    <div class="ranker-head">
+      <div>
+        <div class="label">Rank the frontier · revision <span id="rankRev">1</span></div>
+        <h2>Which action earns the next episode?</h2>
+      </div>
+      <div class="formula">priority = (4R + 3D + 2U + G) / (1 + C)
+        <small>Root relevance, discriminating value, unblocking, and generality score 0–3; cost C is 1, 2, 4, or 8. Drag a slider and watch the order change. It's a heuristic, not a probability.</small>
+      </div>
+    </div>
+    <div class="actions" id="actions"></div>
+    <div class="ranker-foot"><span>The coordinator records the winning action's scope and budget before any expensive work.</span><button id="resetRank">Reset scores</button></div>
+  </section>
+
+  <section class="principles">
+    <div class="panel card reveal" style="animation-delay:.5s"><div class="label">Search state, not truth</div><h3>The graph never proves anything.</h3><p>Proofs live in Markdown and frozen evidence. Validation checks the graph's structure, not the mathematics.</p></div>
+    <div class="panel card reveal" style="animation-delay:.56s"><div class="label">One coordinator</div><h3>Workers argue; the coordinator promotes.</h3><p>Each episode is one bounded role with a recorded budget. Only the coordinator changes a claim's status, after a fresh audit.</p></div>
+    <div class="panel card reveal" style="animation-delay:.62s"><div class="label">Publish every stage</div><h3>Persist, validate, commit, push, verify.</h3><p>Research continues only after the remote holds the stage's commit. A failed push pauses research; nothing is force-pushed.</p></div>
+  </section>
+
+  <footer>
+    <span>Example data for illustration; not a real proof. Rules from <a href="https://github.com/andyzengmath/proof-search/blob/main/skills/proof-search/references/graph-search-workflow.md">the graph search workflow</a>.</span>
+    <span><a href="https://github.com/andyzengmath/proof-search">proof-search</a> · <a href="https://github.com/andyzengmath/deep-think">deep-think</a></span>
+  </footer>
+</div>
+
+<script>
+"use strict";
+const NODES = {
+  root:   { title: "Main theorem", kind: "Goal", x: 430, y: 74, w: 232,
+            statement: "Every bounded solution of the model equation converges to equilibrium.",
+            scope: "All bounded solutions, parameter λ in (0, 1).",
+            why: "The root question. It stays open until one route is grounded by accepted premises." },
+  compact:{ title: "Compactness lemma", kind: "Claim", x: 190, y: 316, w: 208,
+            statement: "Bounded trajectories are precompact in the energy space.",
+            scope: "Same λ range, energy norm.",
+            why: "First premise of route A." },
+  bound:  { title: "Uniform bound", kind: "Claim", x: 430, y: 316, w: 208,
+            statement: "The oscillation is bounded uniformly in time.",
+            scope: "The same witness and λ range as the compactness lemma.",
+            why: "Second premise of route A, and the decisive bottleneck." },
+  mono:   { title: "Monotonicity lemma", kind: "Claim", x: 680, y: 316, w: 208,
+            statement: "The energy strictly decreases along every trajectory.",
+            scope: "Stated for all λ in (0, 1).",
+            why: "Route B's only premise. It would prove the theorem directly." },
+  energy: { title: "Energy estimate", kind: "Claim", x: 430, y: 512, w: 208,
+            statement: "A weighted energy controls the oscillation.",
+            scope: "λ in (0, 1), one weight for all trajectories.",
+            why: "New lemma introduced by the repair; it supplies the uniform bound." },
+  table:  { title: "Constant table", kind: "Artifact", x: 700, y: 512, w: 196,
+            statement: "Explicit numerical constants for the uniform bound.",
+            scope: "Computed from the energy estimate.",
+            why: "An artifact, not a claim. It can stay missing while the analytic argument is accepted." }
+};
+const INFERENCES = {
+  routeA: { name: "ROUTE A", label: "AND", x: 310, y: 196, premises: ["compact", "bound"], conclusion: "root" },
+  routeB: { name: "ROUTE B", label: "⇒", x: 610, y: 196, premises: ["mono"], conclusion: "root" },
+  energy: { name: "REPAIR", label: "⇒", x: 430, y: 420, premises: ["energy"], conclusion: "bound" }
+};
+const STATUS = {
+  open: "Open", candidate: "Candidate", review: "Candidate · human review",
+  accepted: "Accepted", disputed: "Disputed", refuted: "Refuted at its scope", missing: "Missing artifact"
+};
+const A = {
+  compact: { id: "compact", name: "Prove the compactness lemma", role: "Construction" },
+  mono:    { id: "mono", name: "Test the monotonicity route", role: "Counterexample" },
+  bound:   { id: "bound", name: "Bound the oscillation uniformly", role: "Construction" },
+  table:   { id: "table", name: "Compute the constant table", role: "Artifact" },
+  repair:  { id: "repair", name: "Repair: justify uniformity", role: "Repair" },
+  synth:   { id: "synth", name: "Synthesize route A", role: "Synthesis" }
+};
+const STEPS = [
+  { tag: "Start", title: "Fix the question before the work.",
+    body: "The root question, its scope, and two candidate routes are written down. Nothing is proved; no model has run.",
+    nodes: { root: "open", compact: "open", bound: "open", mono: "open" },
+    infs: { routeA: "proposed", routeB: "proposed" }, next: null,
+    actions: [[A.compact, 3, 2, 2, 1, 2], [A.mono, 2, 3, 1, 1, 1], [A.bound, 3, 3, 3, 2, 4]],
+    cp: ["3f9c2a1", "The initial graph is committed, pushed, and found on the remote."] },
+  { tag: "Rank", title: "Rank the frontier, then write the contract.",
+    body: "Route B is cheap and decisive either way, so it goes first. Its contract is recorded before any work.",
+    contract: { Action: "Test the monotonicity route", Role: "Counterexample", Bridge: "A proof of the lemma closes the root through route B.", Discriminator: "A boundary counterexample parks route B; a proof resolves the root.", Budget: "3 reasoning turns" },
+    nodes: { root: "open", compact: "open", bound: "open", mono: "open" },
+    infs: { routeA: "proposed", routeB: "proposed" }, next: "mono",
+    actions: [[A.compact, 3, 2, 2, 1, 2], [A.mono, 2, 3, 1, 1, 1], [A.bound, 3, 3, 3, 2, 4]],
+    cp: ["8b41d07", "The action contract and budget are published before the episode runs."] },
+  { tag: "Counterexample", title: "A counterexample parks route B.",
+    body: "At λ → 0 the energy stays flat, so the lemma fails at its stated scope. Route B is parked; the theorem stays open.",
+    nodes: { root: "open", compact: "open", bound: "open", mono: "refuted" },
+    infs: { routeA: "proposed", routeB: "parked" }, next: "compact",
+    actions: [[A.compact, 3, 2, 2, 1, 2], [A.bound, 3, 3, 3, 2, 4]],
+    cp: ["c52e9f0", "Episode 1 is published with its negative result, before anything else runs."] },
+  { tag: "Construction", title: "Construct, then audit with a fresh worker.",
+    body: "Deep Think constructs the lemma. A fresh worker audits the frozen candidate and finds no defect in scope.",
+    contract: { Action: "Prove the compactness lemma", Role: "Construction, then audit", Bridge: "Grounds the first premise of route A.", Discriminator: "An accepted lemma leaves only the uniform bound open.", Budget: "3 turns + 1 fresh audit" },
+    nodes: { root: "open", compact: "accepted", bound: "open", mono: "refuted" },
+    infs: { routeA: "proposed", routeB: "parked" }, next: "bound",
+    actions: [[A.bound, 3, 3, 3, 2, 4], [A.table, 1, 1, 0, 0, 1]],
+    cp: ["71d0a3b", "Episode 2 is published; the accepted lemma cites its audit."] },
+  { tag: "Audit", title: "An audit finds a gap.",
+    body: "A fresh audit finds uniformity in time unjustified. The claim is disputed, and the gap becomes a named repair.",
+    contract: { Action: "Repair: justify uniformity", Role: "Repair", Bridge: "Closes route A's last open premise.", Discriminator: "A justified bound grounds route A; a failure means replanning.", Budget: "2 turns + a fresh audit of the changed closure" },
+    nodes: { root: "open", compact: "accepted", bound: "disputed", mono: "refuted" },
+    infs: { routeA: "proposed", routeB: "parked" }, next: "bound",
+    actions: [[A.repair, 3, 3, 3, 1, 2], [A.table, 1, 1, 0, 0, 1]],
+    cp: ["e09a6c4", "Episode 3 is published with the named obligation, not a silent fix."] },
+  { tag: "Repair", title: "A repair through a new lemma.",
+    body: "A weighted energy estimate supplies the bound; a fresh audit checks the changed closure. Route A is grounded: the theorem is a candidate, not yet accepted.",
+    nodes: { root: "candidate", compact: "accepted", bound: "accepted", mono: "refuted", energy: "accepted", table: "missing" },
+    infs: { routeA: "accepted", routeB: "parked", energy: "accepted" }, next: "root",
+    actions: [[A.synth, 3, 2, 1, 2, 2], [A.table, 1, 1, 0, 0, 1]],
+    cp: ["5a7f210", "Episode 4 is published; the new lemma and its audit are cited as evidence."] },
+  { tag: "Synthesis", title: "Ready for human review.",
+    body: "Synthesis states the strongest result with every dependency. Ready for human review, still not accepted. The constant table can stay missing.",
+    nodes: { root: "review", compact: "accepted", bound: "accepted", mono: "refuted", energy: "accepted", table: "missing" },
+    infs: { routeA: "accepted", routeB: "parked", energy: "accepted" }, next: "table",
+    actions: [[A.table, 1, 1, 0, 0, 1]],
+    cp: ["9c3e4d8", "The synthesis is published. Acceptance is left to human review."] }
+];
+
+const NS = "http://www.w3.org/2000/svg";
+const svg = document.getElementById("graph");
+const H = 56;
+function make(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const defs = make("defs", {}, svg);
+const marker = make("marker", { id: "arrow", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs);
+make("path", { d: "M0 0 10 5 0 10z", fill: "#64748b" }, marker);
+const edgeLayer = make("g", {}, svg);
+const nodeLayer = make("g", {}, svg);
+const topOf = id => [NODES[id].x, NODES[id].y - H / 2];
+const bottomOf = id => [NODES[id].x, NODES[id].y + H / 2];
+function curve(x1, y1, x2, y2) {
+  const k = Math.max(10, (y1 - y2) / 2);
+  return `M${x1} ${y1} C ${x1} ${y1 - k}, ${x2} ${y2 + k}, ${x2} ${y2}`;
+}
+
+const infEls = {};
+for (const [id, inf] of Object.entries(INFERENCES)) {
+  const g = make("g", { class: "inf", "data-id": id }, edgeLayer);
+  for (const p of inf.premises) {
+    const [px, py] = topOf(p);
+    make("path", { class: "edge", d: curve(px, py, inf.x, inf.y + 17) }, g);
+  }
+  const [cx, cy] = bottomOf(inf.conclusion);
+  const tx = inf.conclusion === "root" ? cx + (inf.x < cx ? -46 : 46) : cx;
+  make("path", { class: "edge", d: curve(inf.x, inf.y - 17, tx, cy + 2), "marker-end": "url(#arrow)" }, g);
+  make("circle", { class: "junction", cx: inf.x, cy: inf.y, r: 17 }, g);
+  make("text", { class: "jlabel", x: inf.x, y: inf.y }, g).textContent = inf.label;
+  const name = make("text", { class: "rlabel", x: inf.x + 26, y: inf.y + 4 }, g);
+  name.textContent = inf.name;
+  infEls[id] = { g, name };
+}
+const orBadge = make("g", { class: "or-badge" }, edgeLayer);
+make("rect", { x: NODES.root.x - 18, y: NODES.root.y + H / 2 + 22, width: 36, height: 18, rx: 9 }, orBadge);
+make("text", { x: NODES.root.x, y: NODES.root.y + H / 2 + 31 }, orBadge).textContent = "OR";
+const artifactLink = make("path", { class: "edge", d: `M${NODES.energy.x + 104} ${NODES.energy.y} L ${NODES.table.x - 98} ${NODES.table.y}`, "stroke-dasharray": "2 5" }, edgeLayer);
+
+const nodeEls = {};
+for (const [id, n] of Object.entries(NODES)) {
+  const g = make("g", { class: "node", "data-id": id, tabindex: 0, role: "button" }, nodeLayer);
+  const x = n.x - n.w / 2, y = n.y - H / 2;
+  make("rect", { class: "halo", x: x - 6, y: y - 6, width: n.w + 12, height: H + 12, rx: 16 }, g);
+  make("rect", { class: "box", x, y, width: n.w, height: H, rx: 12 }, g);
+  make("text", { class: "title", x: x + 16, y: y + 24 }, g).textContent = n.title;
+  const st = make("text", { class: "status", x: x + 16, y: y + 43 }, g);
+  const pill = make("g", { class: "nextpill" }, g);
+  make("rect", { x: x + n.w - 54, y: y - 10, width: 50, height: 20, rx: 10 }, pill);
+  make("text", { x: x + n.w - 29, y: y }, pill).textContent = "NEXT";
+  g.addEventListener("click", () => select(id));
+  g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(id); } });
+  g.addEventListener("mouseenter", () => highlight(id, true));
+  g.addEventListener("mouseleave", () => highlight(id, false));
+  nodeEls[id] = { g, st };
+}
+function highlight(id, on) {
+  for (const [iid, inf] of Object.entries(INFERENCES)) {
+    if (inf.conclusion === id || inf.premises.includes(id)) infEls[iid].g.classList.toggle("hl", on);
+  }
+}
+
+let current = 0, selected = null, timer = null;
+const $ = id => document.getElementById(id);
+const stepsEl = $("steps");
+STEPS.forEach((s, i) => {
+  const li = document.createElement("li");
+  const b = document.createElement("button");
+  b.innerHTML = `<span class="n">R${i + 1}</span><span class="t">${s.tag}</span>`;
+  b.addEventListener("click", () => { stopPlay(); go(i); });
+  li.appendChild(b);
+  stepsEl.appendChild(li);
+});
+
+function blocked() { return $("failPush").checked; }
+function go(i) {
+  if (blocked() && i > current) return;
+  current = Math.max(0, Math.min(STEPS.length - 1, i));
+  const s = STEPS[current];
+  $("revLabel").textContent = `Revision ${current + 1}`;
+  $("stepKicker").textContent = `Revision ${current + 1} · ${s.tag}`;
+  $("stepTitle").textContent = s.title;
+  $("stepBody").textContent = s.body;
+  const c = $("contract");
+  c.hidden = !s.contract;
+  c.innerHTML = s.contract ? Object.entries(s.contract).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("") : "";
+  for (const [id, el] of Object.entries(nodeEls)) {
+    const st = s.nodes[id];
+    el.g.classList.toggle("is-hidden", !st);
+    el.g.setAttribute("tabindex", st ? 0 : -1);
+    el.g.dataset.status = st || "";
+    el.st.textContent = st ? STATUS[st].toUpperCase() : "";
+    el.g.classList.toggle("is-next", s.next === id);
+    el.g.setAttribute("aria-label", `${NODES[id].title}: ${st ? STATUS[st] : "not yet in the graph"}${s.next === id ? ", next action" : ""}`);
+  }
+  for (const [id, el] of Object.entries(infEls)) {
+    const st = s.infs[id];
+    el.g.classList.toggle("is-hidden", !st);
+    el.g.dataset.status = st || "";
+    el.name.textContent = INFERENCES[id].name + (st === "parked" ? " · PARKED" : "");
+  }
+  artifactLink.classList.toggle("is-hidden", !s.nodes.table);
+  stepsEl.querySelectorAll("button").forEach((b, k) => {
+    if (k === current) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
+    b.classList.toggle("done", k < current);
+  });
+  $("prev").disabled = current === 0;
+  $("next").disabled = current === STEPS.length - 1 || blocked();
+  renderCheckpoint();
+  renderActions(false);
+  if (selected && !s.nodes[selected]) selected = null;
+  renderDetail();
+}
+
+function renderCheckpoint() {
+  const s = STEPS[current];
+  $("checkpoint").classList.toggle("blocked", blocked());
+  if (blocked()) {
+    $("cpLabel").textContent = "Publication blocked · research paused";
+    $("cpText").innerHTML = `The push of <code>${s.cp[0]}</code> failed. Keep the local commit, fix the remote, and verify it before any new research. No force-push, no account switching.`;
+  } else {
+    $("cpLabel").textContent = "Stage published";
+    $("cpText").innerHTML = `<code>${s.cp[0]}</code> · pushed · verified on the remote. ${s.cp[1]}`;
+  }
+}
+$("failPush").addEventListener("change", () => {
+  if (blocked()) stopPlay();
+  $("next").disabled = current === STEPS.length - 1 || blocked();
+  $("play").disabled = blocked();
+  renderCheckpoint();
+});
+
+function select(id) {
+  selected = selected === id ? null : id;
+  renderDetail();
+}
+function renderDetail() {
+  for (const [id, el] of Object.entries(nodeEls)) el.g.classList.toggle("selected", id === selected);
+  const d = $("detail");
+  if (!selected) { d.hidden = true; $("hint").hidden = false; return; }
+  const n = NODES[selected];
+  const history = [];
+  let last = null;
+  STEPS.slice(0, current + 1).forEach((s, i) => {
+    const st = s.nodes[selected];
+    if (st && st !== last) history.push(`<li>R${i + 1}: ${STATUS[st]}</li>`);
+    last = st || last;
+  });
+  const st = STEPS[current].nodes[selected];
+  d.innerHTML = `<div class="label">${n.kind} · ${STATUS[st]}</div><h3>${n.title}</h3>
+    <div class="k">Statement</div><p>${n.statement}</p>
+    <div class="k">Scope</div><p>${n.scope}</p>
+    <div class="k">Why it matters</div><p>${n.why}</p>
+    <div class="k">History</div><ol>${history.join("")}</ol>`;
+  d.hidden = false;
+  $("hint").hidden = true;
+}
+
+const tweaks = {};
+const actionsEl = $("actions");
+const rowEls = new Map();
+const MAX_SCORE = 15;
+function scoreOf(v) { return (4 * v.R + 3 * v.D + 2 * v.U + v.G) / (1 + v.C); }
+function valuesFor(entry) {
+  const [a, R, D, U, G, C] = entry;
+  const key = `${current}:${a.id}`;
+  if (!tweaks[key]) tweaks[key] = { R, D, U, G, C };
+  return tweaks[key];
+}
+function buildRow(a) {
+  const row = document.createElement("div");
+  row.className = "action";
+  row.dataset.id = a.id;
+  const knobs = ["R", "D", "U", "G"].map(k => `<label class="knob">${k} <output data-out="${k}"></output><input type="range" min="0" max="3" step="1" data-k="${k}" aria-label="${a.name}: ${k}"></label>`).join("");
+  row.innerHTML = `<div><div class="name">${a.name}</div><div class="role">${a.role}</div></div>
+    <div class="knobs">${knobs}<label class="knob">C <select data-k="C" aria-label="${a.name}: cost">${[1, 2, 4, 8].map(c => `<option>${c}</option>`).join("")}</select></label></div>
+    <div class="score"><div class="v"></div><div class="bar"><i></i></div></div>`;
+  row.addEventListener("input", e => {
+    const k = e.target.dataset.k;
+    if (!k) return;
+    tweaks[`${current}:${a.id}`][k] = Number(e.target.value);
+    renderActions(true);
+  });
+  return row;
+}
+function renderActions(animate) {
+  $("rankRev").textContent = current + 1;
+  const firstTops = new Map();
+  if (animate) rowEls.forEach((r, id) => { if (r.isConnected) firstTops.set(id, r.getBoundingClientRect().top); });
+  const rows = STEPS[current].actions.map(e => ({ a: e[0], v: valuesFor(e) })).map(r => ({ ...r, s: scoreOf(r.v) })).sort((x, y) => y.s - x.s);
+  actionsEl.innerHTML = "";
+  rows.forEach((r, i) => {
+    let row = rowEls.get(r.a.id);
+    if (!row) { row = buildRow(r.a); rowEls.set(r.a.id, row); }
+    row.classList.toggle("top", i === 0);
+    for (const k of ["R", "D", "U", "G", "C"]) {
+      const input = row.querySelector(`[data-k="${k}"]`);
+      if (String(input.value) !== String(r.v[k])) input.value = r.v[k];
+      const out = row.querySelector(`[data-out="${k}"]`);
+      if (out) out.textContent = r.v[k];
+    }
+    row.querySelector(".v").textContent = r.s.toFixed(2);
+    row.querySelector(".bar i").style.width = `${Math.min(100, (r.s / MAX_SCORE) * 100)}%`;
+    actionsEl.appendChild(row);
+  });
+  if (!rows.length) actionsEl.innerHTML = `<div class="empty">No open action. An empty known frontier doesn't exhaust the mathematics.</div>`;
+  if (animate) rowEls.forEach((r, id) => {
+    const before = firstTops.get(id);
+    if (before === undefined || !r.isConnected) return;
+    const dy = before - r.getBoundingClientRect().top;
+    if (dy) r.animate([{ transform: `translateY(${dy}px)` }, { transform: "none" }], { duration: 380, easing: "cubic-bezier(.2,.8,.2,1)" });
+  });
+}
+$("resetRank").addEventListener("click", () => {
+  for (const key of Object.keys(tweaks)) if (key.startsWith(`${current}:`)) delete tweaks[key];
+  renderActions(true);
+});
+
+function stopPlay() {
+  clearInterval(timer);
+  timer = null;
+  $("play").textContent = "▶ Play";
+}
+$("play").addEventListener("click", () => {
+  if (timer) { stopPlay(); return; }
+  if (current === STEPS.length - 1) go(0);
+  $("play").textContent = "❚❚ Pause";
+  timer = setInterval(() => {
+    if (current >= STEPS.length - 1 || blocked()) { stopPlay(); return; }
+    go(current + 1);
+    if (current >= STEPS.length - 1) stopPlay();
+  }, 3200);
+});
+$("prev").addEventListener("click", () => { stopPlay(); go(current - 1); });
+$("next").addEventListener("click", () => { stopPlay(); go(current + 1); });
+document.addEventListener("keydown", e => {
+  if (e.target.closest && e.target.closest('input[type="range"], input[type="text"], select, textarea')) return;
+  if (e.key === "ArrowRight") { stopPlay(); go(current + 1); }
+  if (e.key === "ArrowLeft") { stopPlay(); go(current - 1); }
+});
+go(0);
+</script>
+</body>
+</html>
